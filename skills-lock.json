@@ -7,6 +7,13 @@
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
       "sourceType": "github"
     },
+    "roblox-game": {
+      "commit": "3f38c3f6cce34d325b7e504bb7f39f41051d4c47",
+      "computedHash": "783bcae5527e61c1cd026bc0de542bbb59390d363132c10d7e860001753f9e54",
+      "skillPath": "SKILL.md",
+      "source": "brockmartin/roblox-game-skill",
+      "sourceType": "github"
+    },
     "roblox-luau": {
       "commit": "38c4a0267b7fc7e454a53186992ba30d209f04ac",
       "computedHash": "fb2cfda9647643539969e987adaba6e77961e62265df5e8ce2a5b15c3359b8d0",
