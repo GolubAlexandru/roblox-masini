@@ -14,7 +14,7 @@ end
 
 local ConfigMasini = {
 	-- ===== Bani =====
-	BaniStart = 900, -- cu cât începe un jucător nou
+	BaniStart = 1000, -- cu cât începe un jucător nou
 	BaniMinim = 300, -- dacă n-are mașină și are mai puțin, serverul îi completează până aici
 
 	-- ===== Distanțe (în studs) și timpi (în secunde) =====
@@ -27,11 +27,15 @@ local ConfigMasini = {
 
 	-- ===== Junkyard =====
 	PozitieJunkyard = Vector3.new(0, 0, -40), -- centrul podelei
+	MarimePodea = Vector3.new(98, 0.4, 60), -- destul de lată pentru toate locurile de mai jos
+	-- Câte un loc pentru fiecare jucător: serverul are maximum 6 jucători (setarea Server Size).
 	LocuriParcare = { -- poziția fiecărui loc față de centrul podelei
+		Vector3.new(-35, 0, 0),
 		Vector3.new(-21, 0, 0),
 		Vector3.new(-7, 0, 0),
 		Vector3.new(7, 0, 0),
 		Vector3.new(21, 0, 0),
+		Vector3.new(35, 0, 0),
 	},
 
 	-- ===== Rarități =====

@@ -1,5 +1,5 @@
 -- Junkyard (Script) – pus în ServerScriptService
--- Ține cele 4 locuri de parcare, mașinile și proprietarii, și răspunde la cererile clientului.
+-- Ține locurile de parcare, mașinile și proprietarii, și răspunde la cererile clientului.
 -- TOATĂ logica de cumpărare, reparații și vânzare e aici, pe server. Clientul doar cere.
 
 local Players = game:GetService("Players")

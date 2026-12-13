@@ -55,14 +55,14 @@ function ConstructorMasini.PozitieLoc(loc: number): CFrame
 	return CFrame.new(ConfigMasini.PozitieJunkyard + ConfigMasini.LocuriParcare[loc] + Vector3.new(0, INALTIME_PODEA, 0))
 end
 
--- Podeaua și cele 4 locuri. Întoarce folderul și textele „loc liber”, în ordinea locurilor.
+-- Podeaua și locurile de parcare. Întoarce folderul și textele „loc liber”, în ordinea locurilor.
 function ConstructorMasini.ConstruiesteJunkyard(): (Folder, { BillboardGui })
 	local folder = Instance.new("Folder")
 	folder.Name = "Junkyard"
 
 	local podea = creeazaPart(
 		"Podea",
-		Vector3.new(70, 0.4, 60),
+		ConfigMasini.MarimePodea,
 		CFrame.new(ConfigMasini.PozitieJunkyard),
 		Color3.fromRGB(110, 95, 75),
 		folder
