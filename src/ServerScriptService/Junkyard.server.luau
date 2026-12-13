@@ -1,13 +1,15 @@
 -- Junkyard (Script) – pus în ServerScriptService
--- Construiește junkyard-ul și mașina, ține starea pieselor și răspunde la cererile clientului.
--- TOATĂ logica de bani, reparații și prețuri e aici, pe server. Clientul doar cere.
+-- Ține cele 4 locuri de parcare, mașinile și proprietarii, și răspunde la cererile clientului.
+-- TOATĂ logica de cumpărare, reparații și vânzare e aici, pe server. Clientul doar cere.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local ConfigMasini = require(ReplicatedStorage:WaitForChild("ConfigMasini"))
+local ConstructorMasini = require(ServerScriptService:WaitForChild("ConstructorMasini"))
 local DateJucator = require(ServerScriptService:WaitForChild("DateJucator"))
+local Economie = require(ServerScriptService:WaitForChild("Economie"))
 
 DateJucator.Porneste()
 
@@ -23,156 +25,159 @@ local function creeazaRemote(nume: string): RemoteEvent
 	return remote
 end
 
-local DeschideMeniu = creeazaRemote("DeschideMeniu") -- server → client: deschide meniul cu starea mașinii
+local DeschideMeniu = creeazaRemote("DeschideMeniu") -- server → client: (stare)
+local CerereCumparare = creeazaRemote("CerereCumparare") -- client → server: (idMasina)
 local CerereReparare = creeazaRemote("CerereReparare") -- client → server: (idMasina, numePiesa)
 local CerereVanzare = creeazaRemote("CerereVanzare") -- client → server: (idMasina)
-local ActualizareMasina = creeazaRemote("ActualizareMasina") -- server → client: (stare, mesaj?)
+local ActualizareMasina = creeazaRemote("ActualizareMasina") -- server → client: (idMasina, stare?, mesaj?)
 folderRemotes.Parent = ReplicatedStorage -- parent la final
 
--- ===== Junkyard-ul =====
-local INALTIME_PODEA = 0.2 -- partea de sus a podelei
-
-local folderJunkyard = Instance.new("Folder")
-folderJunkyard.Name = "Junkyard"
-
-local function creeazaPart(nume: string, marime: Vector3, cframe: CFrame, culoare: Color3, parinte: Instance): Part
-	local part = Instance.new("Part")
-	part.Name = nume
-	part.Size = marime
-	part.CFrame = cframe
-	part.Color = culoare
-	part.Anchored = true
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = parinte -- parent la final
-	return part
-end
-
-local podea = creeazaPart(
-	"Podea",
-	Vector3.new(60, 0.4, 60),
-	CFrame.new(ConfigMasini.PozitieJunkyard + Vector3.new(0, INALTIME_PODEA - 0.2, 0)),
-	Color3.fromRGB(110, 95, 75),
-	folderJunkyard
-)
-podea.Material = Enum.Material.Ground
-folderJunkyard.Parent = workspace
-
--- ===== Starea mașinii (doar pe server) =====
+-- ===== Starea (doar pe server) =====
 type Masina = {
-	Id: number, -- crește la fiecare mașină nouă; așa recunoaștem un meniu vechi
+	Id: number, -- unic pentru fiecare mașină; așa recunoaștem un meniu vechi
 	Tip: string, -- cheia din ConfigMasini.Masini
-	Piese: { [string]: number }, -- numePiesa → stare 0..100
+	Loc: number, -- pe ce loc de parcare stă
+	Piese: Economie.Piese,
+	PretCumparare: number, -- fixat când apare mașina
+	Proprietar: Player?, -- nil = de vânzare
+	AparutLa: number,
 	Model: Model,
+	Prompt: ProximityPrompt,
+	Eticheta: ConstructorMasini.Eticheta,
 }
 
-local masinaCurenta: Masina
+local folderJunkyard, semneLocLiber = ConstructorMasini.ConstruiesteJunkyard()
+
+local masini: { [number]: Masina } = {} -- toate mașinile din junkyard, după id
+local masinaLui: { [Player]: Masina } = {} -- mașina cumpărată de fiecare jucător (cel mult una)
 local urmatorulId = 1
 
--- Lista tipurilor de mașini, sortată ca să fie mereu aceeași ordine.
-local tipuriMasini = {}
-for tip in ConfigMasini.Masini do
-	table.insert(tipuriMasini, tip)
-end
-table.sort(tipuriMasini)
-
-local function costReparare(numePiesa: string, stare: number): number
-	local configPiesa = ConfigMasini.Piese[numePiesa]
-	return math.ceil(configPiesa.CostPeProcent * (100 - stare))
-end
-
-local function pretVanzare(masina: Masina): number
+-- Ce trimitem unui client: doar date de afișat, calculate aici.
+local function stareaPentru(player: Player, masina: Masina)
 	local configMasina = ConfigMasini.Masini[masina.Tip]
-	local suma = 0
-	for _, numePiesa in configMasina.Piese do
-		suma += masina.Piese[numePiesa]
-	end
-	local medie = suma / #configMasina.Piese
-	return math.floor(configMasina.PretBaza * medie / 100 + 0.5)
-end
-
--- Ce trimitem clientului: doar date de afișat, calculate aici.
-local function stareaPentruClient(masina: Masina)
-	local configMasina = ConfigMasini.Masini[masina.Tip]
+	local raritate = ConfigMasini.Raritati[configMasina.Raritate]
 	local piese = {}
-	for i, numePiesa in configMasina.Piese do
-		local stare = masina.Piese[numePiesa]
+	for i, piesa in configMasina.Piese do
+		local stare = masina.Piese[piesa.Id]
 		piese[i] = {
-			Id = numePiesa,
-			Nume = ConfigMasini.Piese[numePiesa].NumeAfisat,
+			Id = piesa.Id,
+			Nume = ConfigMasini.Piese[piesa.Id].NumeAfisat,
 			Stare = stare,
-			CostReparare = costReparare(numePiesa, stare),
+			CostReparare = Economie.CostReparare(masina.Tip, piesa.Id, stare),
 		}
 	end
 	return {
 		Id = masina.Id,
 		Nume = configMasina.NumeAfisat,
+		Raritate = raritate.NumeAfisat,
+		CuloareRaritate = raritate.Culoare,
 		Piese = piese,
-		PretVanzare = pretVanzare(masina),
+		PretCumparare = masina.PretCumparare,
+		PretVanzare = Economie.PretVanzare(masina.Tip, masina.Piese),
+		PretReparata = configMasina.PretBaza,
+		Proprietar = if masina.Proprietar then masina.Proprietar.DisplayName else nil,
+		EsteAMea = masina.Proprietar == player,
 	}
 end
 
--- Generează stări la întâmplare; cel puțin o piesă e sub PragStricat.
-local function genereazaPiese(tip: string): { [string]: number }
-	local listaPiese = ConfigMasini.Masini[tip].Piese
-	local piese = {}
-	for _, numePiesa in listaPiese do
-		piese[numePiesa] = math.random(ConfigMasini.StareMinima, 100)
-	end
-	local piesaStricata = listaPiese[math.random(1, #listaPiese)]
-	piese[piesaStricata] = math.random(ConfigMasini.StareMinima, ConfigMasini.PragStricat - 1)
-	return piese
+-- Răspunde unui singur jucător cu un mesaj și cu starea actuală a mașinii.
+local function raspunde(player: Player, masina: Masina, mesaj: string)
+	ActualizareMasina:FireClient(player, masina.Id, stareaPentru(player, masina), mesaj)
 end
 
--- Construiește modelul mașinii din Part-uri (simplu, nu trebuie să arate frumos).
-local function construiesteModel(tip: string, id: number): Model
-	local configMasina = ConfigMasini.Masini[tip]
-	local baza = CFrame.new(ConfigMasini.PozitieJunkyard + Vector3.new(0, INALTIME_PODEA, 0))
+-- Trimite tuturor starea nouă; doar `autor` primește și mesajul.
+local function anuntaToti(masina: Masina, autor: Player, mesaj: string)
+	for _, player in Players:GetPlayers() do
+		ActualizareMasina:FireClient(
+			player,
+			masina.Id,
+			stareaPentru(player, masina),
+			if player == autor then mesaj else nil
+		)
+	end
+end
 
-	local model = Instance.new("Model")
-	model.Name = "Masina_" .. id
+-- ===== Apariția și dispariția mașinilor =====
 
-	local caroserie = creeazaPart("Caroserie", Vector3.new(5, 1.5, 10), baza * CFrame.new(0, 1.75, 0), configMasina.Culoare, model)
-	creeazaPart("Cabina", Vector3.new(4.4, 1.6, 5), baza * CFrame.new(0, 3.3, 1), configMasina.Culoare, model)
-	creeazaPart("Motor", Vector3.new(2, 0.6, 2.5), baza * CFrame.new(-0.5, 2.8, -3.2), Color3.fromRGB(60, 60, 60), model)
-	creeazaPart("Baterie", Vector3.new(0.8, 0.6, 1), baza * CFrame.new(1.4, 2.8, -3.2), Color3.fromRGB(20, 20, 20), model)
+local function actualizeazaEticheta(masina: Masina)
+	local proprietar = masina.Proprietar
+	if proprietar then
+		local text = "Mașina lui " .. proprietar.DisplayName
+		masina.Eticheta.Stare.Text = text
+		masina.Eticheta.Stare.TextColor3 = Color3.fromRGB(255, 200, 120)
+		masina.Prompt.ObjectText = text
+	else
+		masina.Eticheta.Stare.Text = "De vânzare: " .. masina.PretCumparare .. "$"
+	end
+end
 
-	-- Roțile: cilindrii au axa pe X, deci stau deja ca niște roți.
-	for _, x in { -2.6, 2.6 } do
-		for _, z in { -3.2, 3.2 } do
-			local roata = creeazaPart("Roata", Vector3.new(1, 2, 2), baza * CFrame.new(x, 1, z), Color3.fromRGB(30, 30, 30), model)
-			roata.Shape = Enum.PartType.Cylinder
+local function creeazaMasina(loc: number)
+	local tip = Economie.AlegeTip()
+	local piese = Economie.GenereazaPiese(tip)
+	local id = urmatorulId
+	urmatorulId += 1
+
+	local model, prompt, eticheta = ConstructorMasini.ConstruiesteMasina(tip, id, loc, folderJunkyard)
+	local masina: Masina = {
+		Id = id,
+		Tip = tip,
+		Loc = loc,
+		Piese = piese,
+		PretCumparare = Economie.PretCumparare(tip, piese),
+		Proprietar = nil,
+		AparutLa = os.clock(),
+		Model = model,
+		Prompt = prompt,
+		Eticheta = eticheta,
+	}
+	masini[id] = masina
+	semneLocLiber[loc].Enabled = false
+	actualizeazaEticheta(masina)
+
+	prompt.Triggered:Connect(function(player: Player)
+		if masini[id] and DateJucator.EsteIncarcat(player) then
+			DeschideMeniu:FireClient(player, stareaPentru(player, masina))
 		end
+	end)
+	-- Conexiunea dispare automat când modelul (și prompt-ul) e distrus.
+end
+
+-- Scoate mașina din joc și pune alta în locul ei după `pauza` secunde.
+local function scoateMasina(masina: Masina, pauza: number, autor: Player?, mesaj: string?)
+	masini[masina.Id] = nil
+	local proprietar = masina.Proprietar
+	if proprietar then
+		masinaLui[proprietar] = nil
+		proprietar:SetAttribute("MasinaMea", nil)
+	end
+	masina.Model:Destroy()
+
+	-- Cine are meniul acestei mașini deschis află că nu mai există.
+	for _, player in Players:GetPlayers() do
+		ActualizareMasina:FireClient(player, masina.Id, nil, if player == autor then mesaj else nil)
 	end
 
-	model.PrimaryPart = caroserie
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Inspectează"
-	prompt.ObjectText = configMasina.NumeAfisat
-	prompt.MaxActivationDistance = ConfigMasini.DistantaPrompt
-	prompt.HoldDuration = 0
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = caroserie
-
-	model.Parent = folderJunkyard
-	return model
+	if pauza > 0 then
+		semneLocLiber[masina.Loc].Enabled = true
+		task.delay(pauza, creeazaMasina, masina.Loc)
+	else
+		creeazaMasina(masina.Loc)
+	end
 end
 
 -- ===== Verificări =====
 
--- true dacă personajul jucătorului e suficient de aproape de mașina curentă.
-local function esteAproape(player: Player): boolean
+-- Distanța de la personajul jucătorului la mașină (infinit dacă nu are personaj).
+local function distantaPanaLa(player: Player, masina: Masina): number
 	local personaj = player.Character
 	local radacina = personaj and personaj:FindFirstChild("HumanoidRootPart")
 	if not radacina or not radacina:IsA("BasePart") then
-		return false
+		return math.huge
 	end
-	local distanta = (radacina.Position - masinaCurenta.Model:GetPivot().Position).Magnitude
-	return distanta <= ConfigMasini.DistantaMaxima
+	return (radacina.Position - masina.Model:GetPivot().Position).Magnitude
 end
 
--- Limită simplă de cereri: o cerere la PauzaIntreCereri secunde per jucător.
+-- Limită simplă: o cerere la PauzaIntreCereri secunde per jucător.
 local ultimaCerere: { [Player]: number } = {}
 local function preaRepede(player: Player): boolean
 	local acum = os.clock()
@@ -183,116 +188,143 @@ local function preaRepede(player: Player): boolean
 	ultimaCerere[player] = acum
 	return false
 end
-Players.PlayerRemoving:Connect(function(player)
-	ultimaCerere[player] = nil
-end)
 
--- Verificările comune pentru reparare și vânzare. Întoarce true dacă cererea poate continua.
-local function verificaCererea(player: Player, idMasina: unknown): boolean
-	if type(idMasina) ~= "number" then
-		return false -- argument greșit: ignorăm în liniște
+-- Verificările comune. Întoarce mașina dacă cererea poate continua, altfel nil.
+local function verificaCererea(player: Player, idMasina: unknown): Masina?
+	if type(idMasina) ~= "number" or preaRepede(player) or not DateJucator.EsteIncarcat(player) then
+		return nil -- cerere greșită sau prea deasă: o ignorăm
 	end
-	if preaRepede(player) then
-		return false
+	local masina = masini[idMasina]
+	if not masina then
+		ActualizareMasina:FireClient(player, idMasina, nil, "Mașina nu mai e aici.")
+		return nil
 	end
-	if not DateJucator.EsteIncarcat(player) then
-		return false
+	if distantaPanaLa(player, masina) > ConfigMasini.DistantaMaxima then
+		raspunde(player, masina, "Ești prea departe de mașină.")
+		return nil
 	end
-	if idMasina ~= masinaCurenta.Id then
-		-- Meniul jucătorului arată o mașină care nu mai există: îi trimitem starea actuală.
-		ActualizareMasina:FireClient(player, stareaPentruClient(masinaCurenta), "Mașina a fost deja vândută.")
-		return false
-	end
-	if not esteAproape(player) then
-		ActualizareMasina:FireClient(player, stareaPentruClient(masinaCurenta), "Ești prea departe de mașină.")
-		return false
-	end
-	return true
+	return masina
 end
 
--- Trimite starea nouă tuturor; doar jucătorul care a acționat primește și mesajul.
-local function anuntaToti(autor: Player, mesaj: string)
-	local stare = stareaPentruClient(masinaCurenta)
-	for _, player in Players:GetPlayers() do
-		ActualizareMasina:FireClient(player, stare, if player == autor then mesaj else nil)
+-- La fel, dar mașina trebuie să fie și a jucătorului.
+local function verificaProprietarul(player: Player, idMasina: unknown): Masina?
+	local masina = verificaCererea(player, idMasina)
+	if masina and masina.Proprietar ~= player then
+		raspunde(player, masina, "Nu e mașina ta.")
+		return nil
 	end
-end
-
--- ===== Mașina =====
-
-local function creeazaMasinaNoua()
-	local tip = tipuriMasini[math.random(1, #tipuriMasini)]
-	local id = urmatorulId
-	urmatorulId += 1
-
-	local masina: Masina = {
-		Id = id,
-		Tip = tip,
-		Piese = genereazaPiese(tip),
-		Model = construiesteModel(tip, id),
-	}
-	masinaCurenta = masina
-
-	-- Când jucătorul apasă „Inspectează”, serverul îi trimite meniul.
-	local prompt = masina.Model.PrimaryPart:FindFirstChildOfClass("ProximityPrompt")
-	prompt.Triggered:Connect(function(player: Player)
-		if masinaCurenta ~= masina or not DateJucator.EsteIncarcat(player) or not esteAproape(player) then
-			return
-		end
-		DeschideMeniu:FireClient(player, stareaPentruClient(masina))
-	end)
-	-- Conexiunea dispare automat când modelul (și prompt-ul) e distrus.
+	return masina
 end
 
 -- ===== Cereri de la client =====
+-- Niciun handler nu face yield între verificare și schimbare, deci două cereri
+-- trimise în același timp se execută pe rând: a doua vede deja rezultatul primei.
+
+CerereCumparare.OnServerEvent:Connect(function(player: Player, idMasina: unknown)
+	local masina = verificaCererea(player, idMasina)
+	if not masina then
+		return
+	end
+	if masina.Proprietar == player then
+		raspunde(player, masina, "Mașina e deja a ta.")
+		return
+	end
+	if masina.Proprietar then
+		raspunde(player, masina, "Mașina a fost deja cumpărată de " .. masina.Proprietar.DisplayName .. ".")
+		return
+	end
+	if masinaLui[player] then
+		raspunde(player, masina, "Ai deja o mașină. Vinde-o întâi pe aceea.")
+		return
+	end
+	if not DateJucator.Cheltuie(player, masina.PretCumparare) then
+		raspunde(player, masina, string.format("Nu ai destui bani. Îți trebuie %d$.", masina.PretCumparare))
+		return
+	end
+
+	masina.Proprietar = player
+	masinaLui[player] = masina
+	local nume = ConfigMasini.Masini[masina.Tip].NumeAfisat
+	player:SetAttribute("MasinaMea", nume) -- clientul afișează avertizarea cât timp există
+	actualizeazaEticheta(masina)
+	anuntaToti(masina, player, string.format("Ai cumpărat %s cu %d$.", nume, masina.PretCumparare))
+end)
 
 CerereReparare.OnServerEvent:Connect(function(player: Player, idMasina: unknown, numePiesa: unknown)
 	if type(numePiesa) ~= "string" then
 		return
 	end
-	if not verificaCererea(player, idMasina) then
+	local masina = verificaProprietarul(player, idMasina)
+	if not masina then
 		return
 	end
 
-	local stare = masinaCurenta.Piese[numePiesa]
-	if stare == nil then
+	local stare = masina.Piese[numePiesa]
+	local cost = stare and Economie.CostReparare(masina.Tip, numePiesa, stare)
+	if not cost then
 		return -- piesa nu există pe această mașină
 	end
 	if stare >= 100 then
-		ActualizareMasina:FireClient(player, stareaPentruClient(masinaCurenta), "Piesa e deja în stare perfectă.")
+		raspunde(player, masina, "Piesa e deja în stare perfectă.")
 		return
 	end
-
-	local cost = costReparare(numePiesa, stare)
 	if not DateJucator.Cheltuie(player, cost) then
-		ActualizareMasina:FireClient(
-			player,
-			stareaPentruClient(masinaCurenta),
-			string.format("Nu ai destui bani. Îți trebuie %d$.", cost)
-		)
+		raspunde(player, masina, string.format("Nu ai destui bani. Îți trebuie %d$.", cost))
 		return
 	end
 
-	masinaCurenta.Piese[numePiesa] = 100
-	local numeAfisat = ConfigMasini.Piese[numePiesa].NumeAfisat
-	anuntaToti(player, string.format("Ai reparat %s pentru %d$.", numeAfisat, cost))
+	masina.Piese[numePiesa] = 100
+	anuntaToti(masina, player, string.format("Ai reparat %s pentru %d$.", ConfigMasini.Piese[numePiesa].NumeAfisat, cost))
 end)
 
 CerereVanzare.OnServerEvent:Connect(function(player: Player, idMasina: unknown)
-	if not verificaCererea(player, idMasina) then
+	local masina = verificaProprietarul(player, idMasina)
+	if not masina then
 		return
 	end
 
-	local pret = pretVanzare(masinaCurenta)
-	local numeMasina = ConfigMasini.Masini[masinaCurenta.Tip].NumeAfisat
+	local pret = Economie.PretVanzare(masina.Tip, masina.Piese)
 	if not DateJucator.Adauga(player, pret) then
 		return
 	end
-
-	-- Fără yield între verificare și schimbare, deci doi jucători nu pot vinde aceeași mașină.
-	masinaCurenta.Model:Destroy()
-	creeazaMasinaNoua()
-	anuntaToti(player, string.format("Ai vândut %s cu %d$. A apărut o mașină nouă.", numeMasina, pret))
+	local mesaj = string.format("Ai vândut %s cu %d$.", ConfigMasini.Masini[masina.Tip].NumeAfisat, pret)
+	if DateJucator.AsiguraMinim(player) then
+		mesaj ..= string.format(" Ai primit ajutor până la %d$.", ConfigMasini.BaniMinim)
+	end
+	scoateMasina(masina, ConfigMasini.TimpLocGol, player, mesaj)
 end)
 
-creeazaMasinaNoua()
+-- Cine iese pierde mașina nevândută (garajul vine mai târziu). Locul se eliberează.
+Players.PlayerRemoving:Connect(function(player)
+	ultimaCerere[player] = nil
+	local masina = masinaLui[player]
+	if masina then
+		scoateMasina(masina, ConfigMasini.TimpLocGol)
+	end
+end)
+
+-- ===== Pornire =====
+
+for loc in ConfigMasini.LocuriParcare do
+	creeazaMasina(loc)
+end
+
+local function eCinevaLanga(masina: Masina): boolean
+	for _, player in Players:GetPlayers() do
+		if distantaPanaLa(player, masina) < ConfigMasini.DistantaSchimbare then
+			return true
+		end
+	end
+	return false
+end
+
+-- Mașinile necumpărate se schimbă din când în când, ca parcarea să nu se blocheze.
+while true do
+	task.wait(5)
+	for _, masina in table.clone(masini) do
+		local vechime = os.clock() - masina.AparutLa
+		if not masina.Proprietar and vechime >= ConfigMasini.TimpSchimbare and not eCinevaLanga(masina) then
+			scoateMasina(masina, 0)
+		end
+	end
+end

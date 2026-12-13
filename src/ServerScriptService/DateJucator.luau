@@ -179,7 +179,8 @@ local function laIntrare(player: Player)
 		return
 	end
 
-	local bani = baniDinDate(date)
+	-- La intrare nimeni nu are mașină, deci completăm banii până la minim dacă e nevoie.
+	local bani = math.max(baniDinDate(date), ConfigMasini.BaniMinim)
 	sesiuni[player] = {
 		Cheie = cheie,
 		Bani = bani,
@@ -241,6 +242,16 @@ function DateJucator.Adauga(player: Player, suma: number): boolean
 	sesiune.Bani += suma
 	sesiune.ValoareBani.Value = sesiune.Bani
 	return true
+end
+
+-- Completează banii până la BaniMinim, ca un jucător fără mașină să poată juca mai departe.
+-- Întoarce true dacă a primit ajutor.
+function DateJucator.AsiguraMinim(player: Player): boolean
+	local sesiune = sesiuni[player]
+	if not sesiune or sesiune.Bani >= ConfigMasini.BaniMinim then
+		return false
+	end
+	return DateJucator.Adauga(player, ConfigMasini.BaniMinim - sesiune.Bani)
 end
 
 -- Pornește sistemul. Se apelează o singură dată, din scriptul Junkyard.

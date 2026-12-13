@@ -1,5 +1,5 @@
 -- ConfigMasini (ModuleScript) – pus în ReplicatedStorage
--- Toate datele despre mașini și piese. Ca să adaugi o mașină sau o piesă nouă,
+-- Toate datele despre mașini, piese și economie. Ca să adaugi o mașină nouă,
 -- modifici doar acest fișier. Nu pune aici nimic secret: clientul îl poate citi.
 
 -- Îngheață tabelul și toate sub-tabelele, ca o scriere greșită să dea eroare imediat.
@@ -13,43 +13,166 @@ local function ingheata<T>(tabel: T): T
 end
 
 local ConfigMasini = {
-	-- Banii cu care începe un jucător nou.
-	BaniStart = 500,
+	-- ===== Bani =====
+	BaniStart = 900, -- cu cât începe un jucător nou
+	BaniMinim = 300, -- dacă n-are mașină și are mai puțin, serverul îi completează până aici
 
-	-- Cât de aproape (în studs) trebuie să fie jucătorul de mașină ca serverul să accepte cererea.
-	DistantaMaxima = 12,
+	-- ===== Distanțe (în studs) și timpi (în secunde) =====
+	DistantaMaxima = 12, -- cât de aproape trebuie să fie jucătorul ca serverul să accepte cererea
+	DistantaPrompt = 10, -- de unde apare „Inspectează” (mai mic decât DistantaMaxima)
+	PauzaIntreCereri = 0.3, -- pauza minimă între două cereri ale aceluiași jucător
+	TimpLocGol = 30, -- cât stă gol locul după vânzare
+	TimpSchimbare = 180, -- după cât timp se schimbă o mașină necumpărată
+	DistantaSchimbare = 15, -- mașina nu se schimbă cât timp e cineva mai aproape de atât
 
-	-- De la ce distanță apare ProximityPrompt-ul „Inspectează” (trebuie să fie mai mic decât DistantaMaxima).
-	DistantaPrompt = 10,
-
-	-- O piesă sub acest procent e „stricată”. Fiecare mașină nouă are cel puțin o piesă stricată.
-	PragStricat = 50,
-
-	-- Starea minimă cu care poate fi generată o piesă.
-	StareMinima = 10,
-
-	-- Pauza minimă (în secunde) între două cereri ale aceluiași jucător.
-	PauzaIntreCereri = 0.3,
-
-	-- Unde stă junkyard-ul în lume (centrul podelei).
-	PozitieJunkyard = Vector3.new(0, 0, -40),
-
-	-- Piesele posibile. Cheia (ex. "Motor") e id-ul folosit în cod; NumeAfisat apare în meniu.
-	-- Costul reparării = CostPeProcent × procentul lipsă (ex. Motor la 20% → 80 × 3 = 240$).
-	Piese = {
-		Motor = { NumeAfisat = "Motor", CostPeProcent = 3 },
-		Roti = { NumeAfisat = "Roți", CostPeProcent = 2 },
-		Baterie = { NumeAfisat = "Baterie", CostPeProcent = 2 },
+	-- ===== Junkyard =====
+	PozitieJunkyard = Vector3.new(0, 0, -40), -- centrul podelei
+	LocuriParcare = { -- poziția fiecărui loc față de centrul podelei
+		Vector3.new(-21, 0, 0),
+		Vector3.new(-7, 0, 0),
+		Vector3.new(7, 0, 0),
+		Vector3.new(21, 0, 0),
 	},
 
-	-- Mașinile posibile. Prețul de vânzare = PretBaza × media stării pieselor / 100.
-	-- Piese = lista de piese a mașinii, în ordinea în care apar în meniu.
+	-- ===== Rarități =====
+	-- Sansa e o pondere: cu cât e mai mare, cu atât raritatea apare mai des.
+	Raritati = {
+		Comuna = { NumeAfisat = "Comună", Sansa = 60, Culoare = Color3.fromRGB(190, 190, 190) },
+		Rara = { NumeAfisat = "Rară", Sansa = 25, Culoare = Color3.fromRGB(80, 150, 255) },
+		Epica = { NumeAfisat = "Epică", Sansa = 12, Culoare = Color3.fromRGB(190, 100, 255) },
+		Legendara = { NumeAfisat = "Legendară", Sansa = 3, Culoare = Color3.fromRGB(255, 190, 40) },
+	},
+
+	-- ===== Profiluri de stare =====
+	-- Serverul alege un profil, apoi starea fiecărei piese la întâmplare între cele două limite.
+	ProfileStare = {
+		AlegereBuna = { Sansa = 35, PiesaScumpa = { 80, 100 }, PieseIeftine = { 10, 35 } },
+		Capcana = { Sansa = 20, PiesaScumpa = { 10, 30 }, PieseIeftine = { 75, 100 } },
+		Epava = { Sansa = 20, PiesaScumpa = { 10, 30 }, PieseIeftine = { 10, 30 } },
+		StareBuna = { Sansa = 10, PiesaScumpa = { 75, 100 }, PieseIeftine = { 75, 100 } },
+		Mixta = { Sansa = 15, PiesaScumpa = { 10, 100 }, PieseIeftine = { 10, 100 } },
+	},
+
+	-- ===== Piese =====
+	-- Cheia (ex. "Motor") e id-ul folosit în cod; NumeAfisat apare în meniu.
+	Piese = {
+		Motor = { NumeAfisat = "Motor" },
+		Roti = { NumeAfisat = "Roți" },
+		Baterie = { NumeAfisat = "Baterie" },
+	},
+
+	-- ===== Mașini =====
+	-- PretCumparare: cât costă la stare 100%.   PretBaza: cu cât se vinde la stare 100%.
+	-- Piese, în ordinea din meniu:
+	--   CostPeProcent = cât costă repararea unui procent
+	--   ScaderePret   = cu câte procente scade prețul de cumpărare când piesa e la 0%
+	-- Reguli ca economia să rămână echilibrată:
+	--   * PretCumparare >= PretBaza și ScaderePret <= 33, altfel merită revândută fără reparații
+	--   * CostPeProcent < PretBaza / 300, altfel repararea piesei aduce pierdere
 	Masini = {
 		Rabla = {
 			NumeAfisat = "Rablă",
-			PretBaza = 1000,
+			Raritate = "Comuna",
+			PretCumparare = 410,
+			PretBaza = 400,
+			PiesaScumpa = "Motor",
+			Piese = {
+				{ Id = "Motor", CostPeProcent = 1.25, ScaderePret = 0 },
+				{ Id = "Roti", CostPeProcent = 0.6, ScaderePret = 33 },
+				{ Id = "Baterie", CostPeProcent = 0.55, ScaderePret = 33 },
+			},
 			Culoare = Color3.fromRGB(150, 90, 60),
-			Piese = { "Motor", "Roti", "Baterie" },
+			Material = Enum.Material.CorrodedMetal,
+			Forma = {
+				Caroserie = Vector3.new(5, 1.5, 10),
+				Cabina = Vector3.new(4.4, 1.6, 5),
+				CabinaZ = 1,
+				Roata = 2,
+			},
+		},
+		Dubita = {
+			NumeAfisat = "Dubiță",
+			Raritate = "Comuna",
+			PretCumparare = 815,
+			PretBaza = 800,
+			PiesaScumpa = "Roti",
+			Piese = {
+				{ Id = "Motor", CostPeProcent = 1.25, ScaderePret = 33 },
+				{ Id = "Roti", CostPeProcent = 2.5, ScaderePret = 0 },
+				{ Id = "Baterie", CostPeProcent = 1.1, ScaderePret = 33 },
+			},
+			Culoare = Color3.fromRGB(225, 225, 215),
+			Material = Enum.Material.SmoothPlastic,
+			Forma = {
+				Caroserie = Vector3.new(5.4, 1.8, 11),
+				Cabina = Vector3.new(5.2, 3.2, 7.6),
+				CabinaZ = 1.6,
+				Roata = 2.2,
+			},
+		},
+		Coupe = {
+			NumeAfisat = "Coupé",
+			Raritate = "Rara",
+			PretCumparare = 1625,
+			PretBaza = 1600,
+			PiesaScumpa = "Motor",
+			Piese = {
+				{ Id = "Motor", CostPeProcent = 5, ScaderePret = 4 },
+				{ Id = "Roti", CostPeProcent = 3.5, ScaderePret = 33 },
+				{ Id = "Baterie", CostPeProcent = 2.9, ScaderePret = 33 },
+			},
+			Culoare = Color3.fromRGB(45, 95, 190),
+			Material = Enum.Material.SmoothPlastic,
+			Forma = {
+				Caroserie = Vector3.new(5.2, 1.2, 10.5),
+				Cabina = Vector3.new(4.2, 1.2, 3.8),
+				CabinaZ = 1.4,
+				Roata = 2.2,
+				Eleron = true,
+			},
+		},
+		Electrica = {
+			NumeAfisat = "Electrica",
+			Raritate = "Epica",
+			PretCumparare = 4050,
+			PretBaza = 4000,
+			PiesaScumpa = "Baterie",
+			Piese = {
+				{ Id = "Motor", CostPeProcent = 8.5, ScaderePret = 33 },
+				{ Id = "Roti", CostPeProcent = 7.5, ScaderePret = 33 },
+				{ Id = "Baterie", CostPeProcent = 12.5, ScaderePret = 4 },
+			},
+			Culoare = Color3.fromRGB(130, 60, 190),
+			Material = Enum.Material.Glass,
+			Forma = {
+				Caroserie = Vector3.new(5.2, 1.4, 10),
+				Cabina = Vector3.new(4.6, 1.3, 6.4),
+				CabinaZ = 0.4,
+				Roata = 2.2,
+				Dunga = Color3.fromRGB(90, 240, 255),
+			},
+		},
+		Clasica = {
+			NumeAfisat = "Clasica de Aur",
+			Raritate = "Legendara",
+			PretCumparare = 10100,
+			PretBaza = 10000,
+			PiesaScumpa = "Motor",
+			Piese = {
+				{ Id = "Motor", CostPeProcent = 31, ScaderePret = 4 },
+				{ Id = "Roti", CostPeProcent = 21, ScaderePret = 33 },
+				{ Id = "Baterie", CostPeProcent = 19, ScaderePret = 33 },
+			},
+			Culoare = Color3.fromRGB(235, 180, 40),
+			Material = Enum.Material.Metal,
+			Forma = {
+				Caroserie = Vector3.new(5, 1.4, 12),
+				Cabina = Vector3.new(4.2, 1.8, 4),
+				CabinaZ = 2.4,
+				Roata = 2.6,
+				Eleron = true,
+				Dunga = Color3.fromRGB(120, 20, 30),
+			},
 		},
 	},
 }
