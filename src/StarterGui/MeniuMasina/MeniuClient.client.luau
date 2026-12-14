@@ -6,6 +6,8 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ConfigMasini = require(ReplicatedStorage:WaitForChild("ConfigMasini"))
+
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local DeschideMeniu = remotes:WaitForChild("DeschideMeniu") :: RemoteEvent
 local CerereCumparare = remotes:WaitForChild("CerereCumparare") :: RemoteEvent
@@ -270,17 +272,91 @@ butonInchide.Activated:Connect(function()
 	fereastra.Visible = false
 end)
 
+-- Harta s-a schimbat: mașina din meniu a dispărut sau e în altă parte.
+workspace:GetAttributeChangedSignal("NrHarta"):Connect(function()
+	fereastra.Visible = false
+end)
+
+-- ===== Mesajele de sus =====
+-- Stau unul sub altul, ca să nu se acopere.
+local mesajeSus = creeaza("Frame", {
+	Name = "MesajeSus",
+	Position = UDim2.fromOffset(0, 4),
+	Size = UDim2.new(1, 0, 0, 120),
+	BackgroundTransparency = 1,
+}, ecran)
+creeaza("UIListLayout", {
+	Padding = UDim.new(0, 4),
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, mesajeSus)
+
+-- Numărătoarea inversă până se schimbă harta. Serverul spune doar ora resetului.
+local mesajReset = creeaza("TextLabel", {
+	Name = "MesajReset",
+	LayoutOrder = 1,
+	Size = UDim2.fromOffset(300, 32),
+	BackgroundColor3 = Color3.fromRGB(35, 35, 40),
+	BackgroundTransparency = 0.2,
+	Font = Enum.Font.GothamBold,
+	TextSize = 16,
+	TextColor3 = Color3.fromRGB(255, 210, 120),
+	Visible = false,
+}, mesajeSus)
+rotunjeste(mesajReset, 8)
+
+task.spawn(function()
+	while true do
+		local resetLa = workspace:GetAttribute("ResetLa")
+		local ramase = if resetLa then math.ceil(resetLa - workspace:GetServerTimeNow()) else 0
+		mesajReset.Visible = ramase > 0 and ramase <= ConfigMasini.TimpAvertizare
+		mesajReset.Text = "Junkyard-ul se schimbă în " .. ramase .. "s"
+		task.wait(0.2)
+	end
+end)
+
+-- ===== Semnul „Mașina ta” =====
+-- Se vede de oriunde, doar pentru proprietar. Serverul trimite poziția mașinii.
+local punctMasina = creeaza("Attachment", { Name = "PunctMasinaMea" }, workspace.Terrain)
+local semnMasina = creeaza("BillboardGui", {
+	Name = "SemnMasinaMea",
+	Adornee = punctMasina,
+	AlwaysOnTop = true,
+	Enabled = false,
+	ResetOnSpawn = false,
+	Size = UDim2.fromOffset(120, 44),
+}, jucator:WaitForChild("PlayerGui"))
+creeaza("TextLabel", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold,
+	TextSize = 16,
+	TextColor3 = Color3.fromRGB(255, 200, 120),
+	TextStrokeTransparency = 0.2,
+	Text = "Mașina ta\n▼",
+}, semnMasina)
+
+local function actualizeazaSemnul()
+	local pozitie = jucator:GetAttribute("PozitieMasina")
+	semnMasina.Enabled = pozitie ~= nil
+	if pozitie then
+		punctMasina.WorldPosition = pozitie + Vector3.new(0, 11, 0) -- deasupra etichetei mașinii
+	end
+end
+jucator:GetAttributeChangedSignal("PozitieMasina"):Connect(actualizeazaSemnul)
+actualizeazaSemnul()
+
 -- ===== Avertizarea pentru mașina nevândută =====
 -- Roblox nu ne lasă să oprim ieșirea din joc, deci avertizăm din timp: un mesaj mic
 -- cât timp ai o mașină și unul mare când se deschide meniul Esc.
 local avertizare = creeaza("TextLabel", {
 	Name = "Avertizare",
-	AnchorPoint = Vector2.new(0.5, 0),
+	LayoutOrder = 2,
 	Font = Enum.Font.GothamBold,
 	TextColor3 = ALB,
 	TextWrapped = true,
 	Visible = false,
-}, ecran)
+}, mesajeSus)
 rotunjeste(avertizare, 8)
 
 local meniuEscDeschis = false
@@ -294,14 +370,12 @@ local function actualizeazaAvertizarea()
 	if meniuEscDeschis then
 		avertizare.Text = "ATENȚIE! Dacă ieși acum, pierzi mașina: " .. masinaMea .. ". Vinde-o întâi!"
 		avertizare.TextSize = 24
-		avertizare.Position = UDim2.new(0.5, 0, 0, 4)
 		avertizare.Size = UDim2.new(0.9, 0, 0, 64)
 		avertizare.BackgroundColor3 = Color3.fromRGB(200, 30, 30)
 		avertizare.BackgroundTransparency = 0
 	else
 		avertizare.Text = "Ai o mașină nevândută: " .. masinaMea .. "\nDacă ieși, o pierzi."
 		avertizare.TextSize = 14
-		avertizare.Position = UDim2.new(0.5, 0, 0, 4)
 		avertizare.Size = UDim2.new(0, 300, 0, 40)
 		avertizare.BackgroundColor3 = Color3.fromRGB(150, 60, 30)
 		avertizare.BackgroundTransparency = 0.2

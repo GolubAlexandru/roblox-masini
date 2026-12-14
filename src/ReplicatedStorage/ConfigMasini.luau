@@ -12,6 +12,9 @@ local function ingheata<T>(tabel: T): T
 	return table.freeze(tabel :: any) :: any
 end
 
+-- În Studio harta se schimbă mai des, ca să testezi repede. Jocul publicat alege singur cealaltă valoare.
+local IN_STUDIO = game:GetService("RunService"):IsStudio()
+
 local ConfigMasini = {
 	-- ===== Bani =====
 	BaniStart = 1000, -- cu cât începe un jucător nou
@@ -25,18 +28,12 @@ local ConfigMasini = {
 	TimpSchimbare = 180, -- după cât timp se schimbă o mașină necumpărată
 	DistantaSchimbare = 15, -- mașina nu se schimbă cât timp e cineva mai aproape de atât
 
-	-- ===== Junkyard =====
-	PozitieJunkyard = Vector3.new(0, 0, -40), -- centrul podelei
-	MarimePodea = Vector3.new(98, 0.4, 60), -- destul de lată pentru toate locurile de mai jos
-	-- Câte un loc pentru fiecare jucător: serverul are maximum 6 jucători (setarea Server Size).
-	LocuriParcare = { -- poziția fiecărui loc față de centrul podelei
-		Vector3.new(-35, 0, 0),
-		Vector3.new(-21, 0, 0),
-		Vector3.new(-7, 0, 0),
-		Vector3.new(7, 0, 0),
-		Vector3.new(21, 0, 0),
-		Vector3.new(35, 0, 0),
-	},
+	-- ===== Hărți (modelele stau în ServerStorage/Harti) =====
+	TimpReset = if IN_STUDIO then 60 else 300, -- la câte secunde se schimbă harta
+	TimpAvertizare = if IN_STUDIO then 10 else 30, -- cu câte secunde înainte apare numărătoarea inversă
+	TimpPregatire = 10, -- cu câte secunde înainte se încarcă harta nouă, departe de cea veche
+	LocuriPeHarta = 14, -- fiecare hartă trebuie să aibă LocParcare1 ... LocParcare14
+	MasiniPeHarta = 10, -- câte mașini de vânzare apar (cele cumpărate sunt în plus, dacă încap)
 
 	-- ===== Rarități =====
 	-- Sansa e o pondere: cu cât e mai mare, cu atât raritatea apare mai des.

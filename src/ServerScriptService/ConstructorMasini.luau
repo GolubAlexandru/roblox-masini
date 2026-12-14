@@ -1,11 +1,10 @@
 -- ConstructorMasini (ModuleScript) – pus în ServerScriptService
--- Construiește din Part-uri podeaua, locurile de parcare și mașinile. Nu știe nimic despre bani.
+-- Construiește mașinile din Part-uri și le așază pe locurile din hartă. Nu știe nimic despre bani.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ConfigMasini = require(ReplicatedStorage:WaitForChild("ConfigMasini"))
 
-local INALTIME_PODEA = 0.2 -- partea de sus a podelei
 local NEGRU = Color3.fromRGB(30, 30, 30)
 
 local ConstructorMasini = {}
@@ -50,56 +49,37 @@ local function creeazaText(parinte: BillboardGui, rand: number, randuri: number,
 	return text
 end
 
--- Centrul unui loc de parcare, la nivelul podelei.
-function ConstructorMasini.PozitieLoc(loc: number): CFrame
-	return CFrame.new(ConfigMasini.PozitieJunkyard + ConfigMasini.LocuriParcare[loc] + Vector3.new(0, INALTIME_PODEA, 0))
+-- Punctul de pe sol unde stă mașina: mijlocul feței de jos a Part-ului LocParcare.
+-- Păstrează și înclinarea lui, deci merge și pe pantă.
+local function bazaLoc(loc: BasePart): CFrame
+	return loc.CFrame * CFrame.new(0, -loc.Size.Y / 2, 0)
 end
 
--- Podeaua și locurile de parcare. Întoarce folderul și textele „loc liber”, în ordinea locurilor.
-function ConstructorMasini.ConstruiesteJunkyard(): (Folder, { BillboardGui })
-	local folder = Instance.new("Folder")
-	folder.Name = "Junkyard"
+-- Textul „Vine o mașină nouă...” de deasupra unui loc gol. Dispare odată cu harta.
+function ConstructorMasini.CreeazaSemn(loc: BasePart): BillboardGui
+	local semn = creeazaBillboard(loc, 3)
+	creeazaText(semn, 1, 1, Color3.new(1, 1, 1)).Text = "Vine o mașină nouă..."
+	semn.Enabled = false
+	return semn
+end
 
-	local podea = creeazaPart(
-		"Podea",
-		ConfigMasini.MarimePodea,
-		CFrame.new(ConfigMasini.PozitieJunkyard),
-		Color3.fromRGB(110, 95, 75),
-		folder
-	)
-	podea.Material = Enum.Material.Ground
-
-	local semne = {}
-	for loc in ConfigMasini.LocuriParcare do
-		local marcaj = creeazaPart(
-			"Loc_" .. loc,
-			Vector3.new(9, 0.1, 15),
-			ConstructorMasini.PozitieLoc(loc),
-			Color3.fromRGB(85, 85, 90),
-			folder
-		)
-		marcaj.Material = Enum.Material.Concrete
-		local semn = creeazaBillboard(marcaj, 3)
-		creeazaText(semn, 1, 1, Color3.new(1, 1, 1)).Text = "Vine o mașină nouă..."
-		semn.Enabled = false
-		semne[loc] = semn
-	end
-
-	folder.Parent = workspace
-	return folder, semne
+-- Mută o mașină deja construită de pe un loc pe altul, fără să o refacă.
+function ConstructorMasini.MutaMasina(model: Model, locVechi: BasePart, locNou: BasePart)
+	local fataDeLoc = bazaLoc(locVechi):ToObjectSpace(model:GetPivot())
+	model:PivotTo(bazaLoc(locNou) * fataDeLoc)
 end
 
 -- Construiește o mașină după câmpurile Forma, Culoare și Material din config.
 function ConstructorMasini.ConstruiesteMasina(
 	tip: string,
 	id: number,
-	loc: number,
+	loc: BasePart,
 	parinte: Instance
 ): (Model, ProximityPrompt, Eticheta)
 	local configMasina = ConfigMasini.Masini[tip]
 	local raritate = ConfigMasini.Raritati[configMasina.Raritate]
 	local forma = configMasina.Forma
-	local baza = ConstructorMasini.PozitieLoc(loc)
+	local baza = bazaLoc(loc)
 
 	local model = Instance.new("Model")
 	model.Name = "Masina_" .. id
