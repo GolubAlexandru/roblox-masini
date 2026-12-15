@@ -7,11 +7,18 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local ConfigMasini = require(ReplicatedStorage:WaitForChild("ConfigMasini"))
 
--- Harta nouă apare departe de cea veche, ca să se încarce înainte să mutăm jucătorii pe ea.
-local POZITII = { Vector3.new(0, 0, 0), Vector3.new(3000, 0, 0) }
+-- Cele două locuri de junkyard, unul lângă altul, la nord de oraș. Harta nouă apare mereu în
+-- locul gol, ca să se încarce înainte să mutăm jucătorii pe ea; cel vechi devine câmp.
+-- Multipli de 4, ca terenul să cadă exact pe celulele lui.
+local POZITII = { Vector3.new(-264, 0, -500), Vector3.new(264, 0, -500) }
 local NUME_PREVIZUALIZARE = "PrevizualizareHarta"
+local JUMATATE_GARD = 98 -- de la centrul hărții la gard (la fel în toate hărțile)
 
 local ManagerHarti = {}
+
+ManagerHarti.Pozitii = table.freeze(table.clone(POZITII))
+-- În Studio, previzualizarea pune harta în primul loc (în oraș ar încurca clădirile).
+ManagerHarti.LocPrevizualizare = POZITII[1]
 
 local generator = Random.new()
 local numeCurent: string? = nil -- ultima hartă activată
@@ -21,6 +28,8 @@ local pozitieCurenta = #POZITII
 -- Cât teren ține de o hartă, în celule de 4 studs în jurul centrului ei (vezi și Comun.Teren).
 local CELULE_MIN, CELULE_MAX = Vector3.new(-64, -6, -64), Vector3.new(64, 13, 64)
 local NUME_TEREN = "RegiuneTeren"
+-- Câmpul care rămâne în locul gol (îl face UnelteHarti.Lume). Fără el, locul ar rămâne o groapă.
+local NUME_TEREN_GOL = "TerenGol"
 
 -- ===== Teren =====
 -- Terenul nu poate fi pus într-un Model ca un Part. Harta îl păstrează ca TerrainRegion, iar noi
@@ -30,15 +39,34 @@ local function coltTeren(pozitie: Vector3): Vector3
 	return pozitie / 4 + CELULE_MIN
 end
 
+-- Copia terenului dintr-un loc de hartă (tot pătratul de 512 x 512, cu aer cu tot).
+function ManagerHarti.CopieTeren(pozitie: Vector3): TerrainRegion
+	local a = coltTeren(pozitie)
+	local b = a + CELULE_MAX - CELULE_MIN
+	return workspace.Terrain:CopyRegion(Region3int16.new(Vector3int16.new(a.X, a.Y, a.Z), Vector3int16.new(b.X, b.Y, b.Z)))
+end
+
+-- Lipește o copie făcută cu CopieTeren, peste tot ce era în acel loc.
+function ManagerHarti.LipesteTeren(regiune: TerrainRegion, pozitie: Vector3)
+	local c = coltTeren(pozitie)
+	workspace.Terrain:PasteRegion(regiune, Vector3int16.new(c.X, c.Y, c.Z), true)
+end
+
 function ManagerHarti.PuneTerenul(harta: Instance, pozitie: Vector3)
 	local regiune = harta:FindFirstChild(NUME_TEREN)
 	if regiune and regiune:IsA("TerrainRegion") then
-		local c = coltTeren(pozitie)
-		workspace.Terrain:PasteRegion(regiune, Vector3int16.new(c.X, c.Y, c.Z), true)
+		ManagerHarti.LipesteTeren(regiune, pozitie)
 	end
 end
 
+-- Locul rămas gol devine câmp, la fel ca lumea din jur.
 function ManagerHarti.StergeTerenul(pozitie: Vector3)
+	local gol = ServerStorage:FindFirstChild(NUME_TEREN_GOL)
+	if gol and gol:IsA("TerrainRegion") then
+		ManagerHarti.LipesteTeren(gol, pozitie)
+		return
+	end
+	warn("[ManagerHarti] Lipsește ServerStorage." .. NUME_TEREN_GOL .. ", deci locul rămâne gol. Rulează UnelteHarti.Lume.")
 	local marime = (CELULE_MAX - CELULE_MIN) * 4
 	local centru = pozitie + (CELULE_MAX + CELULE_MIN) * 2
 	workspace.Terrain:FillRegion(Region3.new(centru - marime / 2, centru + marime / 2), 4, Enum.Material.Air)
@@ -50,9 +78,7 @@ function ManagerHarti.CopiazaTerenul(harta: Instance, pozitie: Vector3)
 	if veche then
 		veche:Destroy()
 	end
-	local a = coltTeren(pozitie)
-	local b = a + CELULE_MAX - CELULE_MIN
-	local regiune = workspace.Terrain:CopyRegion(Region3int16.new(Vector3int16.new(a.X, a.Y, a.Z), Vector3int16.new(b.X, b.Y, b.Z)))
+	local regiune = ManagerHarti.CopieTeren(pozitie)
 	regiune.Name = NUME_TEREN
 	regiune.Parent = harta
 end
@@ -125,6 +151,33 @@ function ManagerHarti.Incarca(sablon: Model): Model
 	return harta
 end
 
+-- Indicatorul din drum arată spre locul în care e junkyard-ul deschis.
+local function actualizeazaIndicatorul()
+	local lume = workspace:FindFirstChild("Lume")
+	local indicator = lume and lume:FindFirstChild("IndicatorJunkyard", true)
+	local text = indicator and indicator:FindFirstChild("Sageata", true)
+	if text and text:IsA("TextLabel") then
+		text.Text = if POZITII[pozitieCurenta].X < 0 then "◀  JUNKYARD" else "JUNKYARD  ▶"
+	end
+end
+
+-- Pornește spawn-ul ales în ConfigMasini.LocSpawn și îl oprește pe celălalt.
+local function alegeSpawnul(harta: Model)
+	local lume = workspace:FindFirstChild("Lume")
+	local piata = lume and lume:FindFirstChild("SpawnPiata", true)
+	local inPiata = ConfigMasini.LocSpawn == "Piata"
+	if inPiata and not (piata and piata:IsA("SpawnLocation")) then
+		warn("[ManagerHarti] LocSpawn e „Piata”, dar lipsește Workspace.Lume.SpawnPiata. Jucătorii apar la junkyard.")
+		inPiata = false
+	elseif not inPiata and ConfigMasini.LocSpawn ~= "Junkyard" then
+		warn("[ManagerHarti] LocSpawn trebuie să fie „Junkyard” sau „Piata”. Jucătorii apar la junkyard.")
+	end
+	(gasesteSpawn(harta) :: SpawnLocation).Enabled = not inPiata
+	if piata and piata:IsA("SpawnLocation") then
+		piata.Enabled = inPiata
+	end
+end
+
 -- Harta dată devine cea curentă. Întoarce harta veche; cine cheamă funcția o șterge
 -- după ce a mutat jucătorii.
 function ManagerHarti.Activeaza(harta: Model): Model?
@@ -135,11 +188,25 @@ function ManagerHarti.Activeaza(harta: Model): Model?
 			spawnVechi.Enabled = false
 		end
 	end
-	(gasesteSpawn(harta) :: SpawnLocation).Enabled = true
+	alegeSpawnul(harta)
 	hartaCurenta = harta
 	numeCurent = harta.Name
 	pozitieCurenta = pozitieCurenta % #POZITII + 1
+	actualizeazaIndicatorul()
+	workspace:SetAttribute("JunkyardDeschis", pozitieCurenta) -- 1 = locul din vest, 2 = cel din est
 	return veche
+end
+
+-- Harta pe care se joacă acum (nil înainte de prima).
+function ManagerHarti.Curenta(): Model?
+	return hartaCurenta
+end
+
+-- E punctul în interiorul gardului hărții (sau chiar în poartă)?
+function ManagerHarti.EInauntru(harta: Model, punct: Vector3): boolean
+	local fata = punct - harta:GetPivot().Position
+	local limita = JUMATATE_GARD + 6
+	return math.abs(fata.X) <= limita and math.abs(fata.Z) <= limita
 end
 
 -- Șterge o hartă din Workspace, cu tot cu terenul ei.
@@ -162,7 +229,7 @@ function ManagerHarti.CurataPrevizualizarea()
 	if previzualizare then
 		warn("[ManagerHarti] Ai o hartă în previzualizare. Jocul folosește versiunea din ServerStorage; ca să vezi modificările, pune harta înapoi cu PuneInapoi().")
 		previzualizare:Destroy()
-		ManagerHarti.StergeTerenul(Vector3.zero)
+		ManagerHarti.StergeTerenul(ManagerHarti.LocPrevizualizare)
 	end
 end
 

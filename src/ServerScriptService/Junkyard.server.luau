@@ -375,15 +375,31 @@ local function punePeHarta(harta: Model)
 	end
 end
 
--- Duce toți jucătorii la spawn-ul hărții, unul lângă altul.
-local function mutaJucatorii(harta: Model)
-	local spawn = ManagerHarti.PunctSpawn(harta)
-	local i = 0
+-- Jucătorii vii aflați acum în junkyard-ul dat (cei din oraș, garaj sau de pe pistă nu).
+local function jucatoriiDin(harta: Model): { Player }
+	local gasiti = {}
 	for _, player in Players:GetPlayers() do
 		local personaj = player.Character
 		local umanoid = personaj and personaj:FindFirstChildOfClass("Humanoid")
-		-- Cine e mort sau încă nu are personaj apare singur la spawn-ul nou.
-		if personaj and umanoid and umanoid.Health > 0 then
+		-- Cine e mort sau încă nu are personaj apare singur la spawn, după ConfigMasini.LocSpawn.
+		if personaj and umanoid and umanoid.Health > 0 and ManagerHarti.EInauntru(harta, personaj:GetPivot().Position) then
+			table.insert(gasiti, player)
+		end
+	end
+	return gasiti
+end
+
+-- Duce jucătorii din junkyard-ul vechi la poarta celui nou, unul lângă altul.
+local function mutaJucatorii(harta: Model, veche: Model?)
+	if not veche then
+		return -- prima hartă: nu e nimeni de mutat
+	end
+	local spawn = ManagerHarti.PunctSpawn(harta)
+	local i = 0
+	for _, player in jucatoriiDin(veche) do
+		local personaj = player.Character
+		local umanoid = personaj and personaj:FindFirstChildOfClass("Humanoid")
+		if personaj and umanoid then
 			local coloana, rand = i % 4, math.floor(i / 4) % 3
 			i += 1
 			umanoid.Sit = false
@@ -405,17 +421,21 @@ local function schimbaHarta(harta: Model)
 	end
 	local veche = ManagerHarti.Activeaza(harta)
 	punePeHarta(harta)
-	mutaJucatorii(harta)
+	mutaJucatorii(harta, veche)
 	if veche then
 		ManagerHarti.Sterge(veche)
 	end
 	workspace:SetAttribute("NrHarta", nrHarta) -- clientul închide meniul mașinii
 end
 
--- Cere încărcarea zonei noi pe dispozitivul fiecărui jucător, înainte să îl mutăm acolo.
+-- Cere încărcarea zonei noi pe dispozitivul fiecărui jucător din junkyard, înainte să îl mutăm acolo.
 local function pregatesteJucatorii(harta: Model)
+	local curenta = ManagerHarti.Curenta()
+	if not curenta then
+		return
+	end
 	local pozitie = ManagerHarti.PunctSpawn(harta).Position
-	for _, player in Players:GetPlayers() do
+	for _, player in jucatoriiDin(curenta) do
 		task.spawn(function()
 			local ok, eroare = pcall(function()
 				player:RequestStreamAroundAsync(pozitie, ConfigMasini.TimpPregatire)

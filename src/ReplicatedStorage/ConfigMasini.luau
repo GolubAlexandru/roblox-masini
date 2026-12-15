@@ -35,6 +35,12 @@ local ConfigMasini = {
 	LocuriPeHarta = 14, -- fiecare hartă trebuie să aibă LocParcare1 ... LocParcare14
 	MasiniPeHarta = 10, -- câte mașini de vânzare apar (cele cumpărate sunt în plus, dacă încap)
 
+	-- ===== Lumea =====
+	-- Unde apar jucătorii când intră în joc sau după ce mor:
+	--   "Junkyard" = la poarta junkyard-ului deschis acum (se mută la fiecare reset)
+	--   "Piata"    = în piața din centrul orașului (după ce mașinile se pot conduce)
+	LocSpawn = "Junkyard",
+
 	-- ===== Rarități =====
 	-- Sansa e o pondere: cu cât e mai mare, cu atât raritatea apare mai des.
 	Raritati = {

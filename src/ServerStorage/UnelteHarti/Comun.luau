@@ -240,14 +240,21 @@ local function distantaLaDrum(x: number, z: number, d: { number }): number
 end
 
 -- Scrie terenul hărții în jurul originii: noroi, drum de pietriș, gropi pentru bălți, iarbă
--- uscată pe margini și dealuri în jur, ca să nu se vadă capătul lumii.
+-- uscată pe margini și dealuri în jur. Spre marginea pătratului coboară lin până la nivelul
+-- lumii (0), ca harta să se lege de lumea din jur oriunde ar fi pusă.
+-- Terenul lumii care era aici (orașul) e păstrat și pus la loc de Gata().
 function Comun:Teren(r: ReliefHarta)
+	local ManagerHarti = require(game:GetService("ServerScriptService").ManagerHarti)
+	self.TerenLume = ManagerHarti.CopieTeren(Vector3.zero)
 	local s = self.Samanta * 17.3
 	local straturi = CELULE_SUS - CELULE_JOS
+	-- Drumul de la poartă merge până la marginea terenului, unde se leagă de drumul lumii.
+	local drumuri = table.clone(r.Drumuri)
+	table.insert(drumuri, { 0, 100, 0, CELULE * 4 + 8, 15 })
 	local function inaltime(x: number, z: number): (number, Enum.Material)
 		local margine = math.max(math.abs(x), math.abs(z))
 		local drum = math.huge
-		for _, d in r.Drumuri do
+		for _, d in drumuri do
 			drum = math.min(drum, distantaLaDrum(x, z, d))
 		end
 		local n1, n2 = math.noise(x / 34, z / 34, s), math.noise(x / 11, z / 11, s + 9)
@@ -274,11 +281,13 @@ function Comun:Teren(r: ReliefHarta)
 		if margine > 112 then
 			local t = math.clamp((margine - 112) / 90, 0, 1)
 			h += t * t * (3 - 2 * t) * (20 + 14 * math.noise(x / 55, z / 55, s + 4)) * math.clamp((drum + 4) / 30, 0.25, 1)
-			h -= math.max(margine - 226, 0) * 1.2
 		end
+		-- Ultimii 34 de studs coboară lin la 0, nivelul lumii.
+		local f = math.clamp((CELULE * 4 - margine) / 34, 0, 1)
+		h *= f * f * (3 - 2 * f)
 
 		local material = M.Mud
-		if drum < n2 * 2.5 and margine < 130 then
+		if drum < n2 * 2.5 then
 			material = M.Asphalt
 		elseif margine > 100 then
 			material = if n2 > 0.28 then M.Ground else M.Grass
@@ -454,9 +463,17 @@ function Comun:Gard(jumatate: number, latimePoarta: number, urmeaza: boolean?)
 			end
 		end
 		-- Peretele invizibil acoperă tot, de sub cel mai jos punct până mult peste cel mai înalt.
+		-- Pe latura cu poarta lasă liber golul dintre stâlpii porții: pe acolo se intră din lume.
 		local inalt = 170 + cel_sus - cel_jos
-		local perete = self:Part("Gard", "PereteInvizibil", Vector3.new(jumatate * 2 + 8, inalt, 4), cadru * CFrame.new(0, cel_jos - 11 + inalt / 2, 2.6), GRI, M.SmoothPlastic, { Transparenta = 1, FaraUmbra = true })
-		perete.CanQuery = false
+		local bucati = { { -jumatate - 4, jumatate + 4 } }
+		if arePoarta then
+			local gol = latimePoarta / 2 - 2 -- până la mijlocul stâlpilor porții
+			bucati = { { -jumatate - 4, -gol }, { gol, jumatate + 4 } }
+		end
+		for _, b in bucati do
+			local perete = self:Part("Gard", "PereteInvizibil", Vector3.new(b[2] - b[1], inalt, 4), cadru * CFrame.new((b[1] + b[2]) / 2, cel_jos - 11 + inalt / 2, 2.6), GRI, M.SmoothPlastic, { Transparenta = 1, FaraUmbra = true })
+			perete.CanQuery = false
+		end
 	end
 end
 
@@ -491,15 +508,17 @@ function Comun:Tabla(parinte: any, marime: Vector3, cf: CFrame, culoare: Color3?
 end
 
 -- Poarta cu panoul „JUNKYARD”. cf: pe linia gardului, cu fața (-Z) spre interior.
+-- Porțile stau deschise spre afară, lipite de marginea drumului: pe aici se intră din lume.
 function Comun:Poarta(cf: CFrame)
 	local poarta = self:Grup("Poarta", "Intrare")
 	local stalpi = self:Piesa(poarta, "Poarta", cf * CFrame.new(0, -0.3, 0))
 	local l, h = stalpi.Size.X, stalpi.Size.Y
 	for _, s in { -1, 1 } do
 		self:Coliziune(poarta, Vector3.new(4, h, 4), cf * CFrame.new(s * (l / 2 - 2), h / 2, 0))
-		-- O jumătate de poartă închisă: ramă, plasă și tablă jos.
+		-- O jumătate de poartă: ramă, plasă și tablă jos. Balamaua e lângă stâlp; o rotim cu 95°.
 		local lat = l / 2 - 4.2
-		local c = cf * CFrame.new(s * (lat / 2 + 0.1), 0, 0)
+		local balama = cf * CFrame.new(s * (lat + 0.1), 0, 0)
+		local c = balama * CFrame.Angles(0, s * math.rad(95), 0) * CFrame.new(-s * lat / 2, 0, 0)
 		local plasa = self:Part(poarta, "Plasa", Vector3.new(lat, 8, 0.1), c * CFrame.new(0, 4.4, 0), GRI, M.SmoothPlastic, { Transparenta = 1, FaraUmbra = true })
 		textura(plasa, PLASA, 3, 3)
 		self:Part(poarta, "Tabla", Vector3.new(lat, 2.6, 0.2), c * CFrame.new(0, 1.7, 0), RUGINA, M.CorrodedMetal)
@@ -744,7 +763,11 @@ function Comun:Gata(): number
 	self:AseazaStivele()
 	local ManagerHarti = require(game:GetService("ServerScriptService").ManagerHarti)
 	ManagerHarti.CopiazaTerenul(self.Model, Vector3.zero)
-	ManagerHarti.StergeTerenul(Vector3.zero)
+	if self.TerenLume then
+		ManagerHarti.LipesteTeren(self.TerenLume, Vector3.zero) -- orașul de la origine, înapoi cum era
+	else
+		ManagerHarti.StergeTerenul(Vector3.zero)
+	end
 	local nr = 0
 	for _, obiect in self.Model:GetDescendants() do
 		if obiect:IsA("BasePart") then
