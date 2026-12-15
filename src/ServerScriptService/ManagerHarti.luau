@@ -163,11 +163,11 @@ end
 
 -- Pornește spawn-ul ales în ConfigMasini.LocSpawn și îl oprește pe celălalt.
 local function alegeSpawnul(harta: Model)
-	local lume = workspace:FindFirstChild("Lume")
-	local piata = lume and lume:FindFirstChild("SpawnPiata", true)
+	local oras = workspace:FindFirstChild("Oras")
+	local piata = oras and oras:FindFirstChild("SpawnPiata", true)
 	local inPiata = ConfigMasini.LocSpawn == "Piata"
 	if inPiata and not (piata and piata:IsA("SpawnLocation")) then
-		warn("[ManagerHarti] LocSpawn e „Piata”, dar lipsește Workspace.Lume.SpawnPiata. Jucătorii apar la junkyard.")
+		warn("[ManagerHarti] LocSpawn e „Piata”, dar lipsește Workspace.Oras.SpawnPiata. Jucătorii apar la junkyard.")
 		inPiata = false
 	elseif not inPiata and ConfigMasini.LocSpawn ~= "Junkyard" then
 		warn("[ManagerHarti] LocSpawn trebuie să fie „Junkyard” sau „Piata”. Jucătorii apar la junkyard.")

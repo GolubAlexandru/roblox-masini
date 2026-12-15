@@ -1,11 +1,15 @@
 -- Lume (ModuleScript) – pus în ServerStorage → UnelteHarti
 -- Construiește lumea de bază, care NU se schimbă la reset: terenul mare, câmpul din cele două
--- locuri de junkyard, drumurile de legătură, indicatorul spre junkyard-ul deschis, spawn-ul din
--- piață și marginile lumii. Rulezi în bara de comenzi, cu jocul oprit:
+-- locuri de junkyard, drumurile de legătură, indicatorul spre junkyard-ul deschis și marginile
+-- lumii. Rulezi în bara de comenzi, cu jocul oprit:
 --
 --   require(game.ServerStorage.UnelteHarti.Lume).Construieste()
 --
--- ATENȚIE: rescrie tot terenul lumii și modelul Workspace.Lume (orașul și pista vin peste el).
+-- ATENȚIE: rescrie tot terenul lumii și modelul Workspace.Lume. După el rulează din nou
+-- UnelteHarti.Oras (orașul își scrie singur terenul curților).
+
+-- Orașul stă pe un teren perfect plat (x, z de la -240 la 240); restul îl face UnelteHarti.Oras.
+local ORAS = 240
 --
 -- Schița (nordul e -Z):
 --   junkyard loc A (-264, -500)   junkyard loc B (264, -500)    câte 512 x 512 de teren
@@ -32,12 +36,14 @@ local ZONE_PLATE = {
 	{ -524, -760, 524, -196 }, -- cele două locuri de junkyard și centura
 }
 
--- Drumuri de pietriș provizorii (x1, z1, x2, z2, lățime). Orașul le va acoperi cu asfalt.
+-- Drumurile din afara orașului (x1, z1, x2, z2, lățime). Pământul de sub ele e drept, iar orașul
+-- pune asfaltul peste ele; unde nu e asfalt, rămâne pietriș.
 local DRUMURI = {
-	{ -264, -222, 264, -222, 16 }, -- centura de sub junkyard-uri
-	{ -264, -250, -264, -222, 15 }, -- intrarea în locul A (se leagă de drumul hărții)
-	{ 264, -250, 264, -222, 15 }, -- intrarea în locul B
+	{ -280, -222, 280, -222, 32 }, -- centura de sub junkyard-uri
+	{ -264, -250, -264, -222, 18 }, -- intrarea în locul A (se leagă de drumul hărții)
+	{ 264, -250, 264, -222, 18 }, -- intrarea în locul B
 	{ 0, -222, 0, -16, 16 }, -- din piață spre centură
+	{ 214, 0, 330, 0, 40 }, -- bulevardul spre pista de drag
 }
 
 local Lume = {}
@@ -93,6 +99,9 @@ local function inaltime(x: number, z: number): (number, Enum.Material)
 		return camp(loc.X, loc.Z)
 	end
 	local n1, n2 = math.noise(x / 90, z / 90, 7.3), math.noise(x / 23, z / 23, 8.9)
+	if math.abs(x) < ORAS and math.abs(z) < ORAS then
+		return 0, if n2 > 0.32 then M.Ground else M.Grass
+	end
 	local drum = distantaLaDrum(x, z)
 	local d = distantaLaZone(x, z)
 	-- Pe zonele plate: mici denivelări, drept pe drumuri, în piață și lângă junkyard-uri.
@@ -191,7 +200,7 @@ end
 local function indicator(parinte: Instance)
 	local model = Instance.new("Model")
 	model.Name = "IndicatorJunkyard"
-	local baza = CFrame.new(0, sol(0, -238), -238) -- fața spre sud, spre cine vine din oraș
+	local baza = CFrame.new(0, sol(0, -241), -241) -- fața spre sud, spre cine vine din oraș
 	local stalp = Color3.fromRGB(96, 92, 88)
 	for _, x in { -6.5, 6.5 } do
 		local c = part(model, "Stalp", Vector3.new(11, 0.6, 0.6), baza * CFrame.new(x, 5, 0) * CFrame.Angles(0, 0, math.pi / 2), stalp, M.CorrodedMetal)
@@ -254,20 +263,6 @@ function Lume.Construieste(): string
 	-- Plasă de siguranță sub toată lumea, dacă terenul se încarcă mai greu pe un telefon.
 	local c = (LUME_MIN + LUME_MAX) / 2
 	part(margini, "Siguranta", Vector3.new(LUME_MAX.X - LUME_MIN.X, 2, LUME_MAX.Y - LUME_MIN.Y), CFrame.new(c.X, -27, c.Y), gri, M.SmoothPlastic, true)
-
-	-- Spawn-ul din piață. Îl pornește ManagerHarti doar când ConfigMasini.LocSpawn = "Piata".
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "SpawnPiata"
-	spawn.Size = Vector3.new(16, 1, 12)
-	spawn.CFrame = CFrame.new(0, sol(0, 0) - 0.4, 0)
-	spawn.Color = Color3.fromRGB(120, 112, 100)
-	spawn.Material = M.Concrete
-	spawn.Anchored = true
-	spawn.Neutral = true
-	spawn.Duration = 0
-	spawn.Enabled = false
-	spawn.TopSurface = Enum.SurfaceType.Smooth
-	spawn.Parent = lume
 
 	indicator(lume)
 	lume.Parent = workspace

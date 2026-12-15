@@ -44,6 +44,22 @@ local PIESE = {
 	Palet = { Mesh = 9194629090, Textura = 9194636456, Marime = Vector3.new(6.2, 0.74, 4.6) },
 	StalpLampa = { Mesh = 100043244170387, Marime = Vector3.new(0.45, 21.15, 0.4), Culoare = VOPSEA, Material = Enum.Material.Metal },
 	Lampa = { Mesh = 123243435752185, Marime = Vector3.new(2.5, 0.28, 1.2), Culoare = VOPSEA, Material = Enum.Material.Metal, FaraColiziune = true },
+	-- Orașul: clădiri vechi și decor de stradă, făcute de noi cu generate_mesh. Fața = -Z.
+	Bloc3 = { Mesh = 88907659855034, Textura = 125267167093701, Marime = Vector3.new(20.14, 30, 14.21) },
+	Caramida2 = { Mesh = 80671433230043, Textura = 85714183912733, Marime = Vector3.new(19.84, 22, 17.03) },
+	Magazin = { Mesh = 133734993141115, Textura = 128163699585896, Marime = Vector3.new(17.28, 14, 16.92) },
+	Birouri4 = { Mesh = 95779469450941, Textura = 91593559929267, Marime = Vector3.new(21.93, 29.59, 20) },
+	Restaurant = { Mesh = 92120681755479, Textura = 75888549323486, Marime = Vector3.new(25.67, 14, 14.58) },
+	Hala = { Mesh = 82617505326074, Textura = 134821733186211, Marime = Vector3.new(23.61, 18, 18.25) },
+	Casa = { Mesh = 111733550786501, Textura = 103512664392731, Marime = Vector3.new(16.94, 20, 15.78) },
+	Benzinarie = { Mesh = 107704016935849, Textura = 89671669179994, Marime = Vector3.new(26.58, 16, 20.65) },
+	-- Semaforul are brațul peste drum: coliziunea e doar stâlpul (vezi Oras).
+	Semafor = { Mesh = 134798746043931, Textura = 127567776939457, Marime = Vector3.new(8.18, 12.51, 2), FaraColiziune = true },
+	StalpOras = { Mesh = 86532824129708, Textura = 100231776267578, Marime = Vector3.new(4, 14.96, 2.55) },
+	Banca = { Mesh = 75655932121448, Textura = 81193264885125, Marime = Vector3.new(5.11, 2.59, 2) },
+	Hidrant = { Mesh = 90132440097188, Textura = 110931608584179, Marime = Vector3.new(1.6, 2.48, 1.37) },
+	Cos = { Mesh = 140273571770782, Textura = 74561930157782, Marime = Vector3.new(2, 2.96, 1.81) },
+	Fantana = { Mesh = 134012827798726, Textura = 87075222279388, Marime = Vector3.new(12.06, 10, 12.11), Forma = "Hull" },
 	Copac = { Mesh = 430327773, Marime = Vector3.new(23.3, 25.1, 21), Culoare = Color3.fromRGB(96, 80, 64), Material = Enum.Material.Wood, FaraColiziune = true },
 }
 
