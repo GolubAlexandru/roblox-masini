@@ -66,10 +66,24 @@ local PIESE = {
 	Cabina = { Mesh = 138749446183371, Textura = 108139796907226, Marime = Vector3.new(10.41, 10, 8.73) },
 	GardLemn = { Mesh = 106512621956625, Textura = 112791833471924, Marime = Vector3.new(4.2, 4, 0.69), FaraColiziune = true },
 	-- Fațada garajului: hala de service cu 3 uși, biroul, rampe și cric (firma o face Garaj din Part-uri).
-	Hala = { Mesh = 101446690549781, Textura = 122557583688459, Marime = Vector3.new(39.88, 20, 22.58) },
+	HalaService = { Mesh = 101446690549781, Textura = 122557583688459, Marime = Vector3.new(39.88, 20, 22.58) },
 	Birou = { Mesh = 70382400780921, Textura = 135916910205917, Marime = Vector3.new(9.38, 10, 8.08) },
 	Rampe = { Mesh = 129297829724616, Textura = 106132583626246, Marime = Vector3.new(2, 2.5, 2.84), FaraColiziune = true },
 	Cric = { Mesh = 75229513785731, Textura = 75748174260142, Marime = Vector3.new(0.89, 1.4, 1.34), FaraColiziune = true },
+	-- Interiorul garajului (vezi GarajInterior). Liftul și lămpile sunt din Part-uri.
+	MasaLucru = { Mesh = 126695542044206, Textura = 111345650284077, Marime = Vector3.new(6.37, 3.12, 3.5) },
+	PanouScule = { Mesh = 124116047683951, Textura = 101122846975033, Marime = Vector3.new(3.18, 3.65, 0.6), FaraColiziune = true },
+	DulapScule = { Mesh = 130827846213110, Textura = 88648109200961, Marime = Vector3.new(2.63, 5, 2.09) },
+	RaftPiese = { Mesh = 127197925151895, Textura = 133584286076850, Marime = Vector3.new(5.31, 6.76, 2.6) },
+	Compresor = { Mesh = 99853944355286, Textura = 126010988198880, Marime = Vector3.new(2.05, 4.5, 1.64) },
+	Aspirator = { Mesh = 138548968413125, Textura = 89795463824354, Marime = Vector3.new(1.28, 1.92, 2), FaraColiziune = true },
+	Galeti = { Mesh = 135543890450400, Textura = 117757463968082, Marime = Vector3.new(2.1, 1.6, 1.32), FaraColiziune = true },
+	Furtun = { Mesh = 72666855391312, Textura = 106183817816724, Marime = Vector3.new(1.75, 1.49, 1.4), FaraColiziune = true },
+	CaruciorScule = { Mesh = 112613175398939, Textura = 113968813331408, Marime = Vector3.new(2.71, 3.2, 1.49) },
+	LampaTrepied = { Mesh = 74330309026066, Textura = 106306383476086, Marime = Vector3.new(2.5, 4.4, 1.86), FaraColiziune = true },
+	MotorStand = { Mesh = 108058816916011, Textura = 74201730336173, Marime = Vector3.new(3, 3.87, 2.34) },
+	AparatPresiune = { Mesh = 86984658120937, Textura = 104287773032519, Marime = Vector3.new(1.52, 2.6, 1.49), FaraColiziune = true },
+	RaftDetergent = { Mesh = 98199622259004, Textura = 98351690178205, Marime = Vector3.new(2.67, 5, 1.41), FaraColiziune = true },
 	Copac = { Mesh = 430327773, Marime = Vector3.new(23.3, 25.1, 21), Culoare = Color3.fromRGB(96, 80, 64), Material = Enum.Material.Wood, FaraColiziune = true },
 }
 

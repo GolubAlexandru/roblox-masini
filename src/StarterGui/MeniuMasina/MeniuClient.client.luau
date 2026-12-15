@@ -309,7 +309,8 @@ task.spawn(function()
 	while true do
 		local resetLa = workspace:GetAttribute("ResetLa")
 		local ramase = if resetLa then math.ceil(resetLa - workspace:GetServerTimeNow()) else 0
-		mesajReset.Visible = ramase > 0 and ramase <= ConfigMasini.TimpAvertizare
+		-- În garaj resetul nu te privește: mesajul apare doar afară (atributul îl pune GarajePrivate).
+		mesajReset.Visible = ramase > 0 and ramase <= ConfigMasini.TimpAvertizare and not jucator:GetAttribute("InGaraj")
 		mesajReset.Text = "Junkyard-ul se schimbă în " .. ramase .. "s"
 		task.wait(0.2)
 	end

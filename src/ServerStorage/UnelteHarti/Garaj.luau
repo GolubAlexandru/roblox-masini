@@ -168,11 +168,11 @@ function Garaj.Fatada(parinte: Instance): Model
 
 	-- Hala, lipită de capătul de sud; fața (-Z a modelului) spre +X, adică spre stradă.
 	-- +X local = +Z în lume, deci fracțiile ușilor cresc spre sud.
-	local marime = ServerStorage.PieseHarti.Hala.Size * SCARA_HALA
+	local marime = ServerStorage.PieseHarti.HalaService.Size * SCARA_HALA
 	local fata = lot[1] + 0.5 + marime.Z
 	local zHala = zSud - 0.5 - marime.X / 2
 	local baza = Vector3.new(fata - marime.Z / 2, SOL, zHala)
-	piesa(model, "Hala", CFrame.lookAt(baza, baza + Vector3.xAxis), SCARA_HALA, Color3.fromRGB(226, 218, 204))
+	piesa(model, "HalaService", CFrame.lookAt(baza, baza + Vector3.xAxis), SCARA_HALA, Color3.fromRGB(226, 218, 204))
 
 	-- Biroul, în capătul de nord, cu fața aliniată cu hala.
 	local marimeBirou = ServerStorage.PieseHarti.Birou.Size * SCARA_BIROU
@@ -206,6 +206,10 @@ function Garaj.Fatada(parinte: Instance): Model
 	intrare.Transparency = 1
 	intrare.CanTouch = true -- pasul 3: atingerea te duce în garajul tău
 	intrare:SetAttribute("Punct", true)
+	-- Unde ajungi când ieși din garaj: în curte, cu spatele la ușă, cu fața spre stradă.
+	local iesire = part(model, "IesireOras", Vector3.new(4, 1, 4), CFrame.lookAt(Vector3.new(fata + 9, TROTUAR + 0.5, zUsa), Vector3.new(fata + 20, TROTUAR + 0.5, zUsa)), Color3.fromRGB(80, 160, 255), M.SmoothPlastic, true)
+	iesire.Transparency = 1
+	iesire:SetAttribute("Punct", true)
 
 	-- Mașina veche parcată în fața ușii a treia, cu botul spre stradă.
 	local zUsa3 = zHala + marime.X * USI[3].Mijloc
