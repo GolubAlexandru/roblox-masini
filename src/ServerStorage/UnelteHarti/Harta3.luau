@@ -47,6 +47,11 @@ local function material(x: number, z: number, n1: number, n2: number): Enum.Mate
 	if math.abs(x) <= 44 and z > HANGAR_Z + ADANCIME / 2 and z <= 4 then
 		return M.Concrete
 	end
+	-- Plăci de beton sub locurile de afară: asfaltul crăpat (Basalt) are suprafața puțin
+	-- denivelată și roțile mașinilor ar pluti sau ar intra în pământ.
+	if math.abs(x) >= 28 and math.abs(x) <= 84 and z >= 31 and z <= 49 then
+		return M.Concrete
+	end
 	local margine = math.max(math.abs(x), math.abs(z))
 	if margine > 90 + n2 * 6 then
 		return if n1 + n2 > -0.1 then M.Grass else M.Ground
