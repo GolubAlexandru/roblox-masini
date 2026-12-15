@@ -7,6 +7,8 @@
 
 local ServerStorage = game:GetService("ServerStorage")
 
+local Sprijin = require(script.Parent.Sprijin)
+
 local Comun = {}
 Comun.__index = Comun
 
@@ -399,6 +401,16 @@ function Comun:Gard(jumatate: number, latimePoarta: number)
 	end
 end
 
+-- Pentru zidurile din tablă: stâlpul și tabla. cf: la sol.
+function Comun:StalpZid(parinte: any, cf: CFrame)
+	self:Cilindru(parinte, "Stalp", 12.5, 0.6, cf * CFrame.new(0, 5.4, 0), GRI, M.CorrodedMetal, { FaraUmbra = true })
+end
+
+function Comun:TablaZid(parinte: any, cf: CFrame, latime: number, inaltime: number)
+	local panou = self:Part(parinte, "Tabla", Vector3.new(latime, inaltime, 0.2), cf * CFrame.new(0, inaltime / 2 - 0.6, 0), Color3.fromRGB(150, 128, 108), M.CorrodedMetal)
+	textura(panou, TABLA, 4.6, inaltime)
+end
+
 -- Poarta cu panoul „JUNKYARD”. cf: pe linia gardului, cu fața (-Z) spre interior.
 function Comun:Poarta(cf: CFrame)
 	local poarta = self:Grup("Poarta", "Intrare")
@@ -603,9 +615,54 @@ function Comun:Presa(cf: CFrame)
 	self:Ocupa(cf.X, cf.Z, 12)
 end
 
+-- Piesele care stau una peste alta: mașini, baloturi, cauciucuri.
+local STIVUITE = { Epava = true, Cub = true, Cauciucuri = true }
+
+-- Așază fiecare piesă din stive exact pe cea de sub ea (după forma adevărată a modelului),
+-- de jos în sus: nimic nu plutește și nimic nu intră în piesa de dedesubt.
+function Comun:AseazaStivele()
+	for nr, grup in self.Zone.Epave:GetChildren() do
+		local piese = {}
+		for _, p in grup:GetDescendants() do
+			if p:IsA("MeshPart") and STIVUITE[p.Name] then
+				table.insert(piese, p)
+			end
+		end
+		local function jos(p: BasePart): number
+			return p.Position.Y - p.Size.Y / 2
+		end
+		-- O piesă mutată poate muta și ce e peste ea, așa că repetăm până nu se mai mișcă nimic.
+		for _ = 1, 5 do
+			table.sort(piese, function(a, b)
+				return jos(a) < jos(b)
+			end)
+			local mutat = false
+			for _, piesa in piese do
+				-- Doar piesele care încep clar mai jos; cele de alături (la același nivel) nu o țin.
+				local dedesubt = {}
+				for _, alta in piese do
+					if jos(alta) < jos(piesa) - 1 then
+						table.insert(dedesubt, alta)
+					end
+				end
+				if #dedesubt > 0 and math.abs(Sprijin.Aseaza(piesa, dedesubt, 0.25)) > 0.02 then
+					mutat = true
+				end
+			end
+			if not mutat then
+				break
+			end
+		end
+		if nr % 10 == 0 then
+			task.wait()
+		end
+	end
+end
+
 -- Pune harta terminată în ServerStorage/Harti, în locul versiunii vechi. Terenul e păstrat în ea
 -- ca TerrainRegion, apoi șters din Workspace. Întoarce câte piese are harta.
 function Comun:Gata(): number
+	self:AseazaStivele()
 	local ManagerHarti = require(game:GetService("ServerScriptService").ManagerHarti)
 	ManagerHarti.CopiazaTerenul(self.Model, Vector3.zero)
 	ManagerHarti.StergeTerenul(Vector3.zero)
