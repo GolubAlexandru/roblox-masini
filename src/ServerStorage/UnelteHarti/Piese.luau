@@ -31,6 +31,13 @@ local PIESE = {
 	Poarta = { Mesh = 121138040822569, Textura = 124552038972707, Marime = Vector3.new(25.28, 19.8, 4.12), FaraColiziune = true },
 	Presa = { Mesh = 128602269935401, Textura = 130065123825403, Marime = Vector3.new(18.78, 16.5, 12.84), FaraColiziune = true },
 	Macara = { Mesh = 117080823209242, Textura = 95041173924653, Marime = Vector3.new(16.8, 39.3, 35.5), FaraColiziune = true },
+	-- Pentru depozit (Harta3).
+	Stivuitor = { Mesh = 93731236485916, Textura = 120828796817235, Marime = Vector3.new(4.4, 6.79, 8.24) },
+	Raft = { Mesh = 94882113234921, Textura = 116328956487652, Marime = Vector3.new(8, 11.2, 4.8) },
+	Bariera = { Mesh = 103233424365648, Textura = 122754405895951, Marime = Vector3.new(6.05, 2.72, 2.2) },
+	Remorcare = { Mesh = 125549815189969, Textura = 123573923558364, Marime = Vector3.new(7.6, 12, 13.73) },
+	PePaleti = { Mesh = 115866296966241, Textura = 75509837572256, Marime = Vector3.new(6, 4.55, 12.6) },
+	Macarita = { Mesh = 133449370005192, Textura = 124472021545891, Marime = Vector3.new(2.33, 7, 5.07) },
 	Baraca = { Mesh = 112478049241522, Textura = 137401783452104, Marime = Vector3.new(15.01, 12.1, 12.37) },
 	-- Din Creator Store (gratuite): 91360419822547, 9271278645, 129278957629892, 2953179150.
 	Container = { Mesh = 128023625329113, Textura = 90700777119233, Marime = Vector3.new(19, 8.6, 7.87) },

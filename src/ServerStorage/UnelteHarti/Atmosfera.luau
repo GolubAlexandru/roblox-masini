@@ -57,6 +57,17 @@ function Atmosfera.Aplica()
 	game:GetService("MaterialService"):SetBaseMaterialOverride(Enum.Material.Asphalt, "PietrisJunkyard")
 	t:SetMaterialColor(Enum.Material.Asphalt, rgb(128, 114, 96))
 	t:SetMaterialColor(Enum.Material.Grass, rgb(128, 116, 72)) -- iarbă uscată
+	-- Depozitul (Harta3): asfalt crăpat și beton pătat, făcute de noi cu generate_material
+	-- (MaterialVariant-urile AsfaltCrapat și BetonPatat din MaterialService).
+	game:GetService("MaterialService"):SetBaseMaterialOverride(Enum.Material.Basalt, "AsfaltCrapat")
+	game:GetService("MaterialService"):SetBaseMaterialOverride(Enum.Material.Concrete, "BetonPatat")
+	t:SetMaterialColor(Enum.Material.Basalt, rgb(168, 162, 152))
+	-- Crăpăturile mai mici, ca asfaltul să nu pară întins când îl vezi de sus.
+	local asfalt = game:GetService("MaterialService"):FindFirstChild("AsfaltCrapat")
+	if asfalt then
+		asfalt.StudsPerTile = 6
+	end
+	t:SetMaterialColor(Enum.Material.Concrete, rgb(176, 168, 156))
 end
 
 return Atmosfera

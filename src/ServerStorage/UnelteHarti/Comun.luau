@@ -226,6 +226,10 @@ export type ReliefHarta = {
 	Netede: { { number } }, -- x, z, rază: pământ drept (locuri de mașini, clădiri)
 	Balti: { { number } }, -- x, z, rază
 	Relief: ((number, number) -> number)?, -- înălțime în plus, pentru hărțile cu dealuri
+	CuloareApa: Color3?, -- culoarea bălților (implicit: apă cu noroi)
+	Plat: number?, -- cât de denivelat e pământul în interiorul gardului (1 = normal, 0 = drept)
+	-- Alege singură materialul în interiorul gardului (x, z, zgomot1, zgomot2); nil = cel obișnuit.
+	Material: ((number, number, number, number) -> Enum.Material?)?,
 }
 
 local function distantaLaDrum(x: number, z: number, d: { number }): number
@@ -254,6 +258,9 @@ function Comun:Teren(r: ReliefHarta)
 			local d = math.sqrt((x - n[1]) ^ 2 + (z - n[2]) ^ 2)
 			h *= math.clamp((d - n[3]) / 6, 0, 1)
 		end
+		if r.Plat and margine < 98 then
+			h *= r.Plat
+		end
 		if r.Relief then
 			h += r.Relief(x, z)
 		end
@@ -279,6 +286,9 @@ function Comun:Teren(r: ReliefHarta)
 			material = if n1 + n2 > -0.1 then M.Grass else M.Ground
 		elseif n1 + n2 * 0.6 > 0.18 then
 			material = M.Ground
+		end
+		if r.Material and margine < 100 then
+			material = r.Material(x, z, n1, n2) or material
 		end
 		return h, material
 	end
@@ -317,7 +327,7 @@ function Comun:Teren(r: ReliefHarta)
 			rim = math.min(rim, self:Sol(b[1] + math.cos(u) * b[3], b[2] + math.sin(u) * b[3]))
 		end
 		-- O placă netedă care taie groapa: marginea bălții iese neregulată, ca în realitate.
-		local apa = self:Cilindru("Teren", "Balta", 0.1, (b[3] + 2) * 2, CFrame.new(b[1], rim - 0.3, b[2]), Color3.fromRGB(78, 66, 48), M.SmoothPlastic, { Mic = true, Transparenta = 0.12 })
+		local apa = self:Cilindru("Teren", "Balta", 0.1, (b[3] + 2) * 2, CFrame.new(b[1], rim - 0.3, b[2]), r.CuloareApa or Color3.fromRGB(78, 66, 48), M.SmoothPlastic, { Mic = true, Transparenta = 0.12 })
 		apa.Reflectance = 0.08
 		self:Ocupa(b[1], b[2], b[3] - 1)
 	end
@@ -409,6 +419,26 @@ end
 function Comun:TablaZid(parinte: any, cf: CFrame, latime: number, inaltime: number)
 	local panou = self:Part(parinte, "Tabla", Vector3.new(latime, inaltime, 0.2), cf * CFrame.new(0, inaltime / 2 - 0.6, 0), Color3.fromRGB(150, 128, 108), M.CorrodedMetal)
 	textura(panou, TABLA, 4.6, inaltime)
+end
+
+-- Panou de tablă ondulată, de orice mărime (materialul TablaOndulata din MaterialService,
+-- făcut de noi cu generate_material). `pana` = colț teșit (WedgePart), pentru marginea arcuită.
+function Comun:Tabla(parinte: any, marime: Vector3, cf: CFrame, culoare: Color3?, opt: Optiuni?, pana: boolean?): BasePart
+	local panou: any
+	if pana then
+		panou = Instance.new("WedgePart")
+		panou.Parent = self:Parinte(parinte)
+		local model = self:Part(parinte, "Tabla", marime, cf, culoare or Color3.fromRGB(150, 128, 108), M.CorrodedMetal, opt)
+		for _, nume in { "Size", "CFrame", "Color", "Material", "Anchored", "CanTouch", "CanCollide", "CanQuery", "CastShadow" } do
+			panou[nume] = model[nume]
+		end
+		panou.Name = "Tabla"
+		model:Destroy()
+	else
+		panou = self:Part(parinte, "Tabla", marime, cf, culoare or Color3.fromRGB(150, 128, 108), M.CorrodedMetal, opt)
+	end
+	panou.MaterialVariant = "TablaOndulata"
+	return panou
 end
 
 -- Poarta cu panoul „JUNKYARD”. cf: pe linia gardului, cu fața (-Z) spre interior.
