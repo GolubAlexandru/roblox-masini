@@ -65,6 +65,11 @@ local PIESE = {
 	PanouReclama = { Mesh = 131997212176978, Textura = 127915077129009, Marime = Vector3.new(10.63, 18, 2.01) },
 	Cabina = { Mesh = 138749446183371, Textura = 108139796907226, Marime = Vector3.new(10.41, 10, 8.73) },
 	GardLemn = { Mesh = 106512621956625, Textura = 112791833471924, Marime = Vector3.new(4.2, 4, 0.69), FaraColiziune = true },
+	-- Fațada garajului: hala de service cu 3 uși, biroul, rampe și cric (firma o face Garaj din Part-uri).
+	Hala = { Mesh = 101446690549781, Textura = 122557583688459, Marime = Vector3.new(39.88, 20, 22.58) },
+	Birou = { Mesh = 70382400780921, Textura = 135916910205917, Marime = Vector3.new(9.38, 10, 8.08) },
+	Rampe = { Mesh = 129297829724616, Textura = 106132583626246, Marime = Vector3.new(2, 2.5, 2.84), FaraColiziune = true },
+	Cric = { Mesh = 75229513785731, Textura = 75748174260142, Marime = Vector3.new(0.89, 1.4, 1.34), FaraColiziune = true },
 	Copac = { Mesh = 430327773, Marime = Vector3.new(23.3, 25.1, 21), Culoare = Color3.fromRGB(96, 80, 64), Material = Enum.Material.Wood, FaraColiziune = true },
 }
 

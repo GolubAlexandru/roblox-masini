@@ -15,6 +15,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local M = Enum.Material
 local T = workspace.Terrain
+local Garaj = require(script.Parent.Garaj)
 
 -- Înălțimi (terenul plat al orașului are suprafața la 2).
 local SOL = 2
@@ -154,6 +155,10 @@ local function scrieTerenul(blocuri: { { number } })
 	local function inaltime(x: number, z: number): (number, Enum.Material)
 		local zgomot = math.noise(x / 19, z / 19, 4.4)
 		local material = if zgomot > 0.15 then M.Grass else M.Ground
+		local lot = Garaj.Lot
+		if x > lot[1] and x < lot[3] and z > lot[2] and z < lot[4] then
+			material = M.Ground -- curtea garajului: fără iarbă care să iasă prin beton
+		end
 		for _, b in blocuri do
 			if x > b[1] + 4 and x < b[3] - 4 and z > b[2] + 4 and z < b[4] - 4 and not inSens(x, z, 4) then
 				return CURTE, material
@@ -693,11 +698,8 @@ function Oras.Construieste(): string
 	local blocuri = cvartale()
 	scrieTerenul(blocuri)
 
-	-- Locuri păstrate pentru pașii următori.
-	ocupa(64, -102, 102, -58) -- fațada garajului (pasul 2), cu fața spre strada x = 120
-	local lot = part(grup("Puncte"), "LotGaraj", Vector3.new(38, 1, 44), CFrame.new(83, TROTUAR, -80), Color3.fromRGB(80, 160, 255), M.SmoothPlastic, true)
-	lot.Transparency = 1
-	lot:SetAttribute("Punct", true)
+	-- Lotul garajului (fațada vine la sfârșit, din modulul Garaj), cu fața spre strada x = 120.
+	ocupa(table.unpack(Garaj.Lot))
 	-- Benzinăria, la colțul bulevardului spre pistă.
 	ocupa(140, 24, 186, 60)
 	piesa(grup("Cladiri"), "Benzinarie", CFrame.lookAt(Vector3.new(160, SOL + CURTE - 0.25, 38), Vector3.new(160, SOL + CURTE - 0.25, 0)), 1.25)
@@ -725,6 +727,7 @@ function Oras.Construieste(): string
 	parcate(12)
 	copaci(blocuri)
 	periferie(10, 45)
+	Garaj.Fatada(oras)
 
 	oras.Parent = workspace
 	local nr = 0
