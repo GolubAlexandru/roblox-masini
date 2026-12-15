@@ -349,6 +349,22 @@ function Comun:Pe(x: number, z: number, grade: number?): CFrame
 	return CFrame.new(x, self:Sol(x, z), z) * CFrame.Angles(0, math.rad(grade or 0), 0)
 end
 
+-- Ca Pe, dar pe o pantă piesa se culcă pe pământ (doar pe hărțile cu `Inclina`, pentru decorul mărunt).
+function Comun:PeInclinat(x: number, z: number, grade: number?): CFrame
+	local cf = self:Pe(x, z, grade)
+	if not self.Inclina then
+		return cf
+	end
+	local d = 1.5
+	local panta = Vector3.new(self:Sol(x - d, z) - self:Sol(x + d, z), 2 * d, self:Sol(x, z - d) - self:Sol(x, z + d)).Unit
+	local axa = Vector3.yAxis:Cross(panta)
+	if axa.Magnitude < 1e-3 then
+		return cf
+	end
+	local unghi = math.min(math.acos(math.clamp(panta.Y, -1, 1)), math.rad(35))
+	return CFrame.new(cf.Position) * CFrame.fromAxisAngle(axa.Unit, unghi) * cf.Rotation
+end
+
 -- ===== Gard și intrare =====
 
 local function textura(part: BasePart, id: string, latime: number, inaltime: number)
@@ -367,19 +383,38 @@ end
 
 -- Gard de plasă și tablă cu sârmă ghimpată, plus un perete invizibil înalt, ca să nu se poată sări.
 -- `jumatate` = distanța de la centru la gard. Poarta e pe latura +Z, la x = 0.
-function Comun:Gard(jumatate: number, latimePoarta: number)
+-- `urmeaza` = gardul urcă și coboară odată cu pământul (pe dealuri). Altfel stă drept pe fiecare latură.
+function Comun:Gard(jumatate: number, latimePoarta: number, urmeaza: boolean?)
 	local PANOURI = 14
 	local pas = jumatate * 2 / PANOURI
 	for latura = 0, 3 do
 		local centru = CFrame.Angles(0, latura * math.pi / 2, 0) * CFrame.new(0, 0, jumatate)
 		local cadru = centru + Vector3.yAxis * self:Sol(centru.X, centru.Z)
 		local arePoarta = latura == 0
+		-- Înălțimea pământului la x (de-a lungul laturii), față de mijlocul ei.
+		local function sol(x: number): number
+			if not urmeaza then
+				return 0
+			end
+			local p = (cadru * CFrame.new(x, 0, 0)).Position
+			return self:Sol(p.X, p.Z) - cadru.Y
+		end
+		local cel_jos, cel_sus = 0, 0
+		-- Doar laturile care chiar urcă au sârma pusă bucată cu bucată (mai multe piese).
+		local pante = false
+		for i = 0, PANOURI do
+			if math.abs(sol(-jumatate + i * pas)) > 0.75 then
+				pante = true
+			end
+		end
 		for i = 0, PANOURI do
 			local x = -jumatate + i * pas
+			local hx = sol(x)
+			cel_jos, cel_sus = math.min(cel_jos, hx), math.max(cel_sus, hx)
 			if not (arePoarta and math.abs(x) < latimePoarta / 2) then
-				self:Cilindru("Gard", "Stalp", 10, 0.5, cadru * CFrame.new(x, 4.5, 0), GRI, M.CorrodedMetal, { FaraUmbra = true })
+				self:Cilindru("Gard", "Stalp", 10, 0.5, cadru * CFrame.new(x, hx + 4.5, 0), GRI, M.CorrodedMetal, { FaraUmbra = true })
 				-- Brațul înclinat spre interior care ține sârma.
-				self:Part("Gard", "Brat", Vector3.new(0.25, 2, 0.25), cadru * CFrame.new(x, 10.1, -0.6) * CFrame.Angles(-0.7, 0, 0), GRI, M.CorrodedMetal, { Mic = true })
+				self:Part("Gard", "Brat", Vector3.new(0.25, 2, 0.25), cadru * CFrame.new(x, hx + 10.1, -0.6) * CFrame.Angles(-0.7, 0, 0), GRI, M.CorrodedMetal, { Mic = true })
 			end
 			-- Panoul de la stâlpul acesta la următorul; lângă poartă e mai scurt.
 			local a, b = x, x + pas
@@ -390,23 +425,37 @@ function Comun:Gard(jumatate: number, latimePoarta: number)
 			end
 			local lat = b - a
 			if i < PANOURI and lat > 0.5 then
-				local mijloc = cadru * CFrame.new((a + b) / 2, 0, 0)
-				if self.Rng:NextNumber() < 0.35 then
+				local ha, hb = sol(a), sol(b)
+				-- Pe pantă panoul e lungit și înclinat ca să meargă de la un stâlp la celălalt.
+				local lung = math.sqrt(lat ^ 2 + (hb - ha) ^ 2)
+				local function mijloc(y: number): CFrame
+					return cadru * CFrame.new((a + b) / 2, (ha + hb) / 2 + y, 0) * CFrame.Angles(0, 0, math.atan2(hb - ha, lat))
+				end
+				if math.abs(hb - ha) < 1 and self.Rng:NextNumber() < 0.35 then
 					local h = self.Rng:NextNumber(7.5, 9.5)
-					local panou = self:Part("Gard", "Tabla", Vector3.new(lat, h, 0.2), mijloc * CFrame.new(0, h / 2 - 0.6, -0.2), Color3.fromRGB(150, 128, 108), M.CorrodedMetal)
+					local panou = self:Part("Gard", "Tabla", Vector3.new(lung, h, 0.2), mijloc(h / 2 - 0.6) * CFrame.new(0, 0, -0.2), Color3.fromRGB(150, 128, 108), M.CorrodedMetal)
 					textura(panou, TABLA, 4.6, h)
 				else
-					local panou = self:Part("Gard", "Plasa", Vector3.new(lat, 9.2, 0.1), mijloc * CFrame.new(0, 4.2, 0), GRI, M.SmoothPlastic, { Transparenta = 1, FaraUmbra = true })
+					local panou = self:Part("Gard", "Plasa", Vector3.new(lung, 9.2, 0.1), mijloc(4.2), GRI, M.SmoothPlastic, { Transparenta = 1, FaraUmbra = true })
 					textura(panou, PLASA, 3, 3)
-					self:Part("Gard", "Teava", Vector3.new(lat, 0.2, 0.2), mijloc * CFrame.new(0, 8.8, 0), GRI, M.CorrodedMetal, { Mic = true })
+					self:Part("Gard", "Teava", Vector3.new(lung, 0.2, 0.2), mijloc(8.8), GRI, M.CorrodedMetal, { Mic = true })
+				end
+				if pante then
+					for fir = 1, 3 do
+						self:Part("Gard", "Sarma", Vector3.new(lung + 0.1, 0.08, 0.08), mijloc(9.4 + fir * 0.45) * CFrame.new(0, 0, -fir * 0.4), NEGRU, M.Metal, { Mic = true })
+					end
 				end
 			end
 		end
-		-- Sârma: trei fire lungi pe toată latura.
-		for fir = 1, 3 do
-			self:Part("Gard", "Sarma", Vector3.new(jumatate * 2, 0.08, 0.08), cadru * CFrame.new(0, 9.4 + fir * 0.45, -fir * 0.4), NEGRU, M.Metal, { Mic = true })
+		-- Sârma: trei fire lungi pe toată latura (pe dealuri e pusă pe fiecare panou, mai sus).
+		if not pante then
+			for fir = 1, 3 do
+				self:Part("Gard", "Sarma", Vector3.new(jumatate * 2, 0.08, 0.08), cadru * CFrame.new(0, 9.4 + fir * 0.45, -fir * 0.4), NEGRU, M.Metal, { Mic = true })
+			end
 		end
-		local perete = self:Part("Gard", "PereteInvizibil", Vector3.new(jumatate * 2 + 8, 170, 4), cadru * CFrame.new(0, 74, 2.6), GRI, M.SmoothPlastic, { Transparenta = 1, FaraUmbra = true })
+		-- Peretele invizibil acoperă tot, de sub cel mai jos punct până mult peste cel mai înalt.
+		local inalt = 170 + cel_sus - cel_jos
+		local perete = self:Part("Gard", "PereteInvizibil", Vector3.new(jumatate * 2 + 8, inalt, 4), cadru * CFrame.new(0, cel_jos - 11 + inalt / 2, 2.6), GRI, M.SmoothPlastic, { Transparenta = 1, FaraUmbra = true })
 		perete.CanQuery = false
 	end
 end
@@ -572,11 +621,11 @@ end
 
 function Comun:Cauciucuri(x: number, z: number)
 	local r = self.Rng
-	self:Piesa("Decor", "Cauciucuri", self:Pe(x, z, r:NextNumber(0, 360)) * CFrame.new(0, -0.2, 0), Vector3.one * r:NextNumber(0.8, 1.05), Color3.fromRGB(150, 146, 140))
+	self:Piesa("Decor", "Cauciucuri", self:PeInclinat(x, z, r:NextNumber(0, 360)) * CFrame.new(0, -0.2, 0), Vector3.one * r:NextNumber(0.8, 1.05), Color3.fromRGB(150, 146, 140))
 end
 
 function Comun:Butoi(x: number, z: number, cazut: boolean?)
-	local cf = self:Pe(x, z, self.Rng:NextNumber(0, 360))
+	local cf = self:PeInclinat(x, z, self.Rng:NextNumber(0, 360))
 	if cazut then
 		cf *= CFrame.new(0, 1, 1.6) * CFrame.Angles(-math.pi / 2, 0, 0)
 	end
@@ -584,7 +633,7 @@ function Comun:Butoi(x: number, z: number, cazut: boolean?)
 end
 
 function Comun:Paleti(x: number, z: number, cati: number)
-	local cf = self:Pe(x, z, self.Rng:NextNumber(0, 360))
+	local cf = self:PeInclinat(x, z, self.Rng:NextNumber(0, 360))
 	for n = 0, cati - 1 do
 		self:Piesa("Decor", "Palet", cf * CFrame.new(0, n * 0.74 - 0.1, 0) * CFrame.Angles(0, self.Rng:NextNumber(-0.12, 0.12), 0))
 	end
