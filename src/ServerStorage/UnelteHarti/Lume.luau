@@ -37,13 +37,13 @@ local ZONE_PLATE = {
 }
 
 -- Drumurile din afara orașului (x1, z1, x2, z2, lățime). Pământul de sub ele e drept, iar orașul
--- pune asfaltul peste ele; unde nu e asfalt, rămâne pietriș.
+-- pune peste ele asfalt și acostament de pietriș (Part-uri, cu margini drepte).
 local DRUMURI = {
 	{ -280, -222, 280, -222, 32 }, -- centura de sub junkyard-uri
 	{ -264, -250, -264, -222, 18 }, -- intrarea în locul A (se leagă de drumul hărții)
 	{ 264, -250, 264, -222, 18 }, -- intrarea în locul B
 	{ 0, -222, 0, -16, 16 }, -- din piață spre centură
-	{ 214, 0, 330, 0, 40 }, -- bulevardul spre pista de drag
+	{ 214, 0, 322, 0, 40 }, -- bulevardul spre pista de drag
 }
 
 local Lume = {}
@@ -126,8 +126,8 @@ local function inaltime(x: number, z: number): (number, Enum.Material)
 	h = math.clamp(h, -2, (CEL_SUS - 1) * 4)
 
 	local material = M.Grass
-	if drum < n2 * 2 then
-		material = M.Asphalt -- pietrișul (MaterialService îl face pietriș, ca în junkyard)
+	if drum < 3 then
+		material = M.Ground -- sub asfaltul și pietrișul din Part-uri (fără iarbă care să iasă prin ele)
 	elseif n2 > 0.32 or (d > 0 and n1 + n2 > 0.55) then
 		material = M.Ground
 	end

@@ -37,6 +37,7 @@ local ALB = Color3.fromRGB(206, 200, 184)
 local GALBEN = Color3.fromRGB(196, 168, 92)
 local PAVAJ = Color3.fromRGB(162, 156, 147)
 local PAVAJ_PIATA = Color3.fromRGB(172, 160, 142)
+local PIETRIS = Color3.fromRGB(150, 134, 112)
 
 -- Clădirile și cât de des apar.
 local CLADIRI = {
@@ -203,6 +204,12 @@ local function asfalt(x1: number, z1: number, x2: number, z2: number, petice: nu
 	end
 end
 
+-- Acostament de pietriș lângă un drum din afara orașului (Asphalt = pietrișul din MaterialService).
+local function acostament(x1: number, z1: number, x2: number, z2: number)
+	local p = placa(grup("Strazi"), "Pietris", x1, z1, x2, z2, DRUM - 0.12, 1, PIETRIS, M.Asphalt)
+	p.CastShadow = false
+end
+
 -- O linie de marcaj (ștearsă). De-a lungul lui x sau z, între a și b.
 local function linie(peX: boolean, fix: number, a: number, b: number, grosime: number, culoare: Color3, intrerupta: boolean)
 	local pas, bucata = if intrerupta then 12 else b - a, if intrerupta then 5 else b - a
@@ -298,10 +305,16 @@ local function strazi()
 		asfalt(math.min(x1, x2), -236, math.max(x1, x2), -208, 2)
 		marcaje(true, -222, math.min(x1, x2), math.max(x1, x2), STRADA)
 		asfalt(s * 264 - 8, -244, s * 264 + 8, -236, 0)
+		acostament(math.min(x1, x2), -238.5, math.max(x1, x2), -236)
+		acostament(math.min(x1, x2), -208, math.max(x1, x2), -205.5)
+		acostament(s * 264 - 10.5, -244, s * 264 - 8, -238.5)
+		acostament(s * 264 + 8, -244, s * 264 + 10.5, -238.5)
 	end
 	-- Bulevardul spre pista de drag (pista vine în pasul 4).
 	asfalt(214, -18, 320, 18, 3)
 	marcaje(true, 0, 214, 320, BULEVARD)
+	acostament(214, -20.5, 320, -18)
+	acostament(214, 18, 320, 20.5)
 	-- Pătratul cu sensul giratoriu din jurul pieței.
 	asfalt(-SENS, -SENS, SENS, SENS, 4)
 	for _, s in { -1, 1 } do
@@ -491,10 +504,25 @@ local function indicator(p: Vector3, spre: Vector3, text: string)
 	model.Parent = grup("Decor")
 end
 
+-- Pavajul pieței: aceeași textură ca trotuarul (TrotuarVechi), cu dale de 2,5 ori mai mici.
+local function pavajPiata(): string
+	local MS = game:GetService("MaterialService")
+	if not MS:FindFirstChild("PavajPiata") then
+		local trotuar = MS:FindFirstChild("TrotuarVechi", true)
+		if trotuar then
+			local pavaj = trotuar:Clone()
+			pavaj.Name = "PavajPiata"
+			pavaj.StudsPerTile = 4
+			pavaj.Parent = MS
+		end
+	end
+	return "PavajPiata"
+end
+
 local function piata()
 	local g = grup("Piata")
 	local p = placa(g, "Platou", -PIATA, -PIATA, PIATA, PIATA, PLATOU, 1.4, PAVAJ_PIATA, M.Pavement)
-	p.MaterialVariant = "TrotuarVechi"
+	p.MaterialVariant = pavajPiata()
 	piesa(g, "Fantana", CFrame.new(0, PLATOU - 0.2, -8), 1.3)
 	for _, c in { { -24, -24 }, { 24, -24 }, { -24, 24 }, { 24, 24 } } do
 		piesa(g, "StalpOras", CFrame.new(c[1], PLATOU, c[2]))
@@ -516,7 +544,7 @@ local function piata()
 	spawn.CFrame = CFrame.new(0, PLATOU - 0.48, 20)
 	spawn.Color = PAVAJ_PIATA
 	spawn.Material = M.Pavement
-	spawn.MaterialVariant = "TrotuarVechi"
+	spawn.MaterialVariant = "PavajPiata"
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0
@@ -577,6 +605,79 @@ local function copaci(blocuri: { { number } })
 	end
 end
 
+-- ===== Periferia =====
+
+-- Înălțimea terenului (fără Part-uri).
+local function sol(x: number, z: number): number
+	local f = RaycastParams.new()
+	f.FilterType = Enum.RaycastFilterType.Include
+	f.FilterDescendantsInstances = { T }
+	local r = workspace:Raycast(Vector3.new(x, 200, z), Vector3.new(0, -300, 0), f)
+	return if r then r.Position.Y else SOL
+end
+
+-- Locurile din jurul orașului: nu în oraș, nu spre junkyard-uri și centură (nord), nu spre pistă (est).
+local function inPeriferie(x: number, z: number, raza: number): boolean
+	local m = math.max(math.abs(x), math.abs(z))
+	if m - raza < 238 or m + raza > 400 or z + raza > 368 then
+		return false
+	end
+	if z - raza < -200 then
+		return false
+	end
+	return not (x + raza > 214 and z - raza < 164)
+end
+
+-- Case răzlețe cu gard de lemn în față și copaci uscați spre dealuri.
+local function periferie(case: number, copaci: number)
+	local g = grup("Periferie")
+	local puse, incercari = 0, 0
+	while puse < case and incercari < 600 do
+		incercari += 1
+		local x, z = rng:NextNumber(-400, 400), rng:NextNumber(-200, 368)
+		if inPeriferie(x, z, 18) and liber(x - 18, z - 18, x + 18, z + 18) then
+			local scara = rng:NextNumber(0.95, 1.15)
+			local m = ServerStorage.PieseHarti.Casa.Size * scara
+			local r = math.max(m.X, m.Z) / 2
+			local h = { sol(x, z), sol(x - r, z - r), sol(x + r, z - r), sol(x - r, z + r), sol(x + r, z + r) }
+			local jos, sus = math.min(table.unpack(h)), math.max(table.unpack(h))
+			if sus - jos < 3.5 then
+				ocupa(x - 18, z - 18, x + 18, z + 18)
+				-- Cu fața spre oraș.
+				local spre = if math.abs(x) > math.abs(z) then Vector3.new(-math.sign(x), 0, 0) else Vector3.new(0, 0, -math.sign(z))
+				local baza = Vector3.new(x, sus - 0.2, z)
+				local cf = CFrame.lookAt(baza, baza + spre)
+				piesa(g, "Casa", cf, scara)
+				-- Fundație de beton sub partea care ar rămâne în aer.
+				if sus - jos > 0.4 then
+					local inalt = sus - jos + 1
+					part(g, "Fundatie", Vector3.new(m.X + 0.6, inalt, m.Z + 0.6), cf * CFrame.new(0, -inalt / 2 + 0.1, 0), Color3.fromRGB(150, 142, 130), M.Concrete)
+				end
+				-- Gard de lemn în fața curții, cu un gol la mijloc și câteva bucăți lipsă.
+				for i = -3, 3 do
+					if i ~= 0 and rng:NextNumber() > 0.15 then
+						local p = cf * CFrame.new(i * 4.2, 0, -(m.Z / 2 + 6))
+						piesa(g, "GardLemn", CFrame.new(p.X, sol(p.X, p.Z) - 0.3, p.Z) * cf.Rotation * CFrame.Angles(0, 0, rng:NextNumber(-0.07, 0.07)))
+					end
+				end
+				puse += 1
+			end
+		end
+	end
+	local nr = 0
+	incercari = 0
+	while nr < copaci and incercari < 1500 do
+		incercari += 1
+		local x, z = rng:NextNumber(-400, 400), rng:NextNumber(-200, 368)
+		if inPeriferie(x, z, 3) and liber(x - 3, z - 3, x + 3, z + 3) then
+			ocupa(x - 3, z - 3, x + 3, z + 3)
+			local c = piesa(g, "Copac", CFrame.new(x, sol(x, z) - 0.8, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), rng:NextNumber(0.35, 0.6))
+			c.CastShadow = false
+			nr += 1
+		end
+	end
+end
+
 function Oras.Construieste(): string
 	rng = Random.new(2026)
 	ocupat = {}
@@ -623,6 +724,7 @@ function Oras.Construieste(): string
 	end
 	parcate(12)
 	copaci(blocuri)
+	periferie(10, 45)
 
 	oras.Parent = workspace
 	local nr = 0

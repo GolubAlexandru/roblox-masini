@@ -251,6 +251,7 @@ function Comun:Teren(r: ReliefHarta)
 	-- Drumul de la poartă merge până la marginea terenului, unde se leagă de drumul lumii.
 	local drumuri = table.clone(r.Drumuri)
 	table.insert(drumuri, { 0, 100, 0, CELULE * 4 + 8, 15 })
+	local drumPoarta = drumuri[#drumuri]
 	local function inaltime(x: number, z: number): (number, Enum.Material)
 		local margine = math.max(math.abs(x), math.abs(z))
 		local drum = math.huge
@@ -282,12 +283,21 @@ function Comun:Teren(r: ReliefHarta)
 			local t = math.clamp((margine - 112) / 90, 0, 1)
 			h += t * t * (3 - 2 * t) * (20 + 14 * math.noise(x / 55, z / 55, s + 4)) * math.clamp((drum + 4) / 30, 0.25, 1)
 		end
+		-- Drumul de la poartă e din Part-uri (DrumulPoartei): pământul de sub el e drept, la nivelul lumii.
+		local dp = distantaLaDrum(x, z, drumPoarta)
+		-- Dealurile se dau la o parte lin, ca drumul să nu treacă printr-un șanț.
+		if margine > 99 then
+			local t = math.clamp((dp - 3) / 34, 0, 1)
+			h *= t * t * (3 - 2 * t)
+		end
 		-- Ultimii 34 de studs coboară lin la 0, nivelul lumii.
 		local f = math.clamp((CELULE * 4 - margine) / 34, 0, 1)
 		h *= f * f * (3 - 2 * f)
 
 		local material = M.Mud
-		if drum < n2 * 2.5 then
+		if margine > 100 and dp < 5 then
+			material = M.Ground -- sub drumul de la poartă (acoperit de Part-uri)
+		elseif drum < n2 * 2.5 then
 			material = M.Asphalt
 		elseif margine > 100 then
 			material = if n2 > 0.28 then M.Ground else M.Grass
@@ -326,6 +336,14 @@ function Comun:Teren(r: ReliefHarta)
 		local sus = Vector3.new(inceput + PAS, CELULE_SUS, CELULE) * 4
 		T:WriteVoxels(Region3.new(jos, sus), 4, materiale, ocupare)
 		task.wait()
+	end
+	-- ManagerHarti copiază cu un rând de celule în plus pe +X și +Z (de la 256 la 260). Îl facem
+	-- pământ drept, la nivelul lumii, ca să nu rămână acolo iarba dealurilor de lângă oraș.
+	local L = CELULE * 4
+	for _, zona in { { Vector3.new(L, 0, -L), Vector3.new(L + 4, 0, L + 4) }, { Vector3.new(-L, 0, L), Vector3.new(L + 4, 0, L + 4) } } do
+		local a, b = zona[1], zona[2]
+		T:FillRegion(Region3.new(Vector3.new(a.X, CELULE_JOS * 4, a.Z), Vector3.new(b.X, 0, b.Z)), 4, M.Ground)
+		T:FillRegion(Region3.new(Vector3.new(a.X, 0, a.Z), Vector3.new(b.X, CELULE_SUS * 4, b.Z)), 4, M.Air)
 	end
 	task.wait(0.5) -- coliziunea terenului e gata abia după câteva cadre
 
@@ -533,6 +551,88 @@ function Comun:Poarta(cf: CFrame)
 	for _, fata in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		self:Text(panou, fata, "JUNKYARD", Color3.fromRGB(242, 206, 128))
 	end
+	self:DrumulPoartei()
+end
+
+-- Drumul vechi de țară de la poartă până la marginea terenului hărții, unde începe asfaltul lumii.
+-- E din Part-uri (asfalt peticit cu acostament de pietriș), ca marginile să fie drepte. Pe lângă el:
+-- stâlpi de curent cu fire, un panou publicitar vechi, o cabină părăsită și câteva epave aruncate.
+local ASFALT_DRUM = Color3.fromRGB(150, 145, 138)
+local PETIC_DRUM = Color3.fromRGB(112, 108, 103)
+local PIETRIS = Color3.fromRGB(150, 134, 112)
+local FIR = Color3.fromRGB(38, 34, 31)
+
+function Comun:DrumulPoartei()
+	local r = self.Rng
+	local drum = self:Grup("DrumPoarta", "Intrare")
+	local z, capat = 100, CELULE * 4
+	while z < capat - 0.1 do
+		local z2 = math.min(z + 13, capat)
+		local a = Vector3.new(0, self:Sol(0, z) + 0.2, z)
+		local b = Vector3.new(0, self:Sol(0, z2) + 0.2, z2)
+		local cf = CFrame.lookAt((a + b) / 2, b) -- urmează panta, dacă e
+		local lung = (b - a).Magnitude + 0.6
+		self:Part(drum, "Asfalt", Vector3.new(16, 1, lung), cf * CFrame.new(0, -0.5, 0), ASFALT_DRUM, M.Basalt, { FaraUmbra = true })
+		for _, s in { -1, 1 } do
+			self:Part(drum, "Pietris", Vector3.new(3, 1, lung), cf * CFrame.new(s * 9.4, -0.62, 0), PIETRIS, M.Asphalt, { FaraUmbra = true })
+		end
+		if r:NextNumber() < 0.7 then
+			local lx, lz = r:NextNumber(3, 8), r:NextNumber(3, 7)
+			local p = cf * CFrame.new(r:NextNumber(-7 + lx / 2, 7 - lx / 2), 0.03, r:NextNumber(-lung / 2 + lz / 2, lung / 2 - lz / 2))
+			self:Part(drum, "Petic", Vector3.new(lx, 0.06, lz), p, PETIC_DRUM, M.Basalt, { Mic = true, Transparenta = 0.25 })
+		end
+		z = z2
+	end
+	self:OcupaZona(-11, 98, 11, capat)
+
+	-- Stâlpi de curent pe partea stângă, cu fire care atârnă între ei.
+	local capete = {}
+	for _, zp in { 116, 160, 204, 248 } do
+		local cf = self:Pe(-14, zp, 0) * CFrame.new(0, -0.5, 0)
+		local stalp = self:Piesa(drum, "StalpCurent", cf, Vector3.one * 1.5)
+		self:Coliziune(drum, Vector3.new(1.2, stalp.Size.Y, 1.2), cf * CFrame.new(0, stalp.Size.Y / 2, 0))
+		self:Ocupa(-14, zp, 2)
+		local fire = {}
+		for _, s in { -1, 1 } do
+			local a = Instance.new("Attachment")
+			-- Axa X în jos: firul se curbează spre pământ.
+			a.CFrame = CFrame.fromMatrix(Vector3.new(s * (stalp.Size.X / 2 - 0.6), stalp.Size.Y / 2 - 0.5, 0), Vector3.new(0, -1, 0), Vector3.new(1, 0, 0))
+			a.Parent = stalp
+			table.insert(fire, a)
+		end
+		table.insert(capete, fire)
+	end
+	for i = 1, #capete - 1 do
+		for k = 1, 2 do
+			local fir = Instance.new("Beam")
+			fir.Name = "Fir"
+			fir.Attachment0 = capete[i][k]
+			fir.Attachment1 = capete[i + 1][k]
+			fir.CurveSize0 = 4
+			fir.CurveSize1 = -4
+			fir.Width0, fir.Width1 = 0.12, 0.12
+			fir.Color = ColorSequence.new(FIR)
+			fir.Texture = ""
+			fir.FaceCamera = true
+			fir.Segments = 12
+			fir.Parent = capete[i][k].Parent
+		end
+	end
+
+	-- Panoul publicitar, întors spre cine vine din oraș.
+	local p = Vector3.new(26, self:Sol(26, 150) - 0.4, 150)
+	self:Piesa(drum, "PanouReclama", CFrame.lookAt(p, p + Vector3.new(-0.4, 0, 1)), Vector3.one * 1.3)
+	self:Ocupa(26, 150, 9)
+	-- Cabina părăsită, cu ușa spre drum.
+	p = Vector3.new(-28, self:Sol(-28, 196) - 0.4, 196)
+	self:Piesa(drum, "Cabina", CFrame.lookAt(p, p + Vector3.new(1, 0, 0.25)), Vector3.one * 1.1)
+	self:Ocupa(-28, 196, 9)
+	-- Epave aruncate pe marginea drumului.
+	for _, e in { { 17, 124, 70 }, { -21, 232, 160 }, { 19, 214, 20 } } do
+		self:Epava(drum, self:Pe(e[1], e[2], e[3] + r:NextNumber(-15, 15)) * CFrame.new(0, -0.4, 0) * CFrame.Angles(0, 0, math.rad(r:NextNumber(-4, 4))))
+		self:Ocupa(e[1], e[2], 8)
+	end
+	self:Piesa(drum, "Cauciucuri", self:Pe(23, 136, r:NextNumber(0, 360)) * CFrame.new(0, -0.2, 0))
 end
 
 function Comun:Spawn(cf: CFrame)
@@ -669,7 +769,7 @@ function Comun:Copaci(cati: number)
 		local unghi = i / cati * math.pi * 2 + r:NextNumber(-0.1, 0.1)
 		local raza = r:NextNumber(150, 205)
 		local x, z = math.cos(unghi) * raza, math.sin(unghi) * raza
-		if math.abs(x) > 18 or z < 0 then -- drumul care vine spre poartă rămâne liber
+		if math.abs(x) > 32 or z < 0 then -- drumul care vine spre poartă (și ce e lângă el) rămâne liber
 			local copac = self:Piesa("Decor", "Copac", self:Pe(x, z, r:NextNumber(0, 360)) * CFrame.new(0, -0.8, 0), Vector3.one * r:NextNumber(0.7, 1.25))
 			copac.CastShadow = false
 		end

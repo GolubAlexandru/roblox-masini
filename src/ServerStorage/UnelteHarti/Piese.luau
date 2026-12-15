@@ -60,6 +60,11 @@ local PIESE = {
 	Hidrant = { Mesh = 90132440097188, Textura = 110931608584179, Marime = Vector3.new(1.6, 2.48, 1.37) },
 	Cos = { Mesh = 140273571770782, Textura = 74561930157782, Marime = Vector3.new(2, 2.96, 1.81) },
 	Fantana = { Mesh = 134012827798726, Textura = 87075222279388, Marime = Vector3.new(12.06, 10, 12.11), Forma = "Hull" },
+	-- Drumul spre junkyard și periferia orașului.
+	StalpCurent = { Mesh = 80693704990043, Textura = 101551920270419, Marime = Vector3.new(6, 13.9, 1.14), FaraColiziune = true },
+	PanouReclama = { Mesh = 131997212176978, Textura = 127915077129009, Marime = Vector3.new(10.63, 18, 2.01) },
+	Cabina = { Mesh = 138749446183371, Textura = 108139796907226, Marime = Vector3.new(10.41, 10, 8.73) },
+	GardLemn = { Mesh = 106512621956625, Textura = 112791833471924, Marime = Vector3.new(4.2, 4, 0.69), FaraColiziune = true },
 	Copac = { Mesh = 430327773, Marime = Vector3.new(23.3, 25.1, 21), Culoare = Color3.fromRGB(96, 80, 64), Material = Enum.Material.Wood, FaraColiziune = true },
 }
 
