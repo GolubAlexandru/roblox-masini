@@ -1,29 +1,15 @@
 -- ConstructorMasini (ModuleScript) – pus în ServerScriptService
--- Construiește mașinile din Part-uri și le așază pe locurile din hartă. Nu știe nimic despre bani.
+-- Pune modelele 3D ale mașinilor pe locurile din hartă. Nu știe nimic despre bani.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local ConfigMasini = require(ReplicatedStorage:WaitForChild("ConfigMasini"))
-
-local NEGRU = Color3.fromRGB(30, 30, 30)
 
 local ConstructorMasini = {}
 
 -- Textul de deasupra mașinii.
 export type Eticheta = { Nume: TextLabel, Raritate: TextLabel, Stare: TextLabel }
-
-local function creeazaPart(nume: string, marime: Vector3, cframe: CFrame, culoare: Color3, parinte: Instance): Part
-	local part = Instance.new("Part")
-	part.Name = nume
-	part.Size = marime
-	part.CFrame = cframe
-	part.Color = culoare
-	part.Anchored = true
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = parinte -- parent la final
-	return part
-end
 
 local function creeazaBillboard(parinte: BasePart, inaltime: number): BillboardGui
 	local billboard = Instance.new("BillboardGui")
@@ -69,7 +55,7 @@ function ConstructorMasini.MutaMasina(model: Model, locVechi: BasePart, locNou: 
 	model:PivotTo(bazaLoc(locNou) * fataDeLoc)
 end
 
--- Construiește o mașină după câmpurile Forma, Culoare și Material din config.
+-- Construiește o mașină din modelul ei 3D (ServerStorage → ModeleMasini, făcut de UnelteMasini.ModeleMasini).
 function ConstructorMasini.ConstruiesteMasina(
 	tip: string,
 	id: number,
@@ -78,60 +64,13 @@ function ConstructorMasini.ConstruiesteMasina(
 ): (Model, ProximityPrompt, Eticheta)
 	local configMasina = ConfigMasini.Masini[tip]
 	local raritate = ConfigMasini.Raritati[configMasina.Raritate]
-	local forma = configMasina.Forma
-	local baza = bazaLoc(loc)
 
-	local model = Instance.new("Model")
+	local model = ServerStorage.ModeleMasini[tip]:Clone()
 	model.Name = "Masina_" .. id
+	model:PivotTo(bazaLoc(loc))
+	local caroserie = model.PrimaryPart :: BasePart
 
-	-- Caroseria stă puțin deasupra centrului roților; restul se așază pe ea.
-	local marime = forma.Caroserie
-	local centruY = forma.Roata / 2 + marime.Y / 2
-	local sus = centruY + marime.Y / 2
-	local caroserie = creeazaPart("Caroserie", marime, baza * CFrame.new(0, centruY, 0), configMasina.Culoare, model)
-	caroserie.Material = configMasina.Material
-	local cabina = creeazaPart(
-		"Cabina",
-		forma.Cabina,
-		baza * CFrame.new(0, sus + forma.Cabina.Y / 2, forma.CabinaZ),
-		configMasina.Culoare:Lerp(Color3.new(0, 0, 0), 0.25),
-		model
-	)
-	cabina.Material = configMasina.Material
-
-	-- Motorul și bateria, în față (fața mașinii e spre -Z).
-	local fata = -marime.Z / 2
-	creeazaPart("Motor", Vector3.new(2, 0.5, 1.8), baza * CFrame.new(-0.6, sus + 0.2, fata + 1.4), Color3.fromRGB(70, 70, 70), model)
-	creeazaPart("Baterie", Vector3.new(0.8, 0.5, 1), baza * CFrame.new(1.3, sus + 0.2, fata + 1.4), NEGRU, model)
-
-	-- Roțile: cilindrii au axa pe X, deci stau deja ca niște roți.
-	for _, x in { -marime.X / 2, marime.X / 2 } do
-		for _, z in { fata + 2, -fata - 2 } do
-			local roata = creeazaPart(
-				"Roata",
-				Vector3.new(0.9, forma.Roata, forma.Roata),
-				baza * CFrame.new(x, forma.Roata / 2, z),
-				NEGRU,
-				model
-			)
-			roata.Shape = Enum.PartType.Cylinder
-		end
-	end
-
-	if forma.Eleron then
-		creeazaPart("Eleron", Vector3.new(marime.X, 0.2, 1), baza * CFrame.new(0, sus + 0.8, -fata - 0.6), configMasina.Culoare, model)
-		for _, x in { -1.6, 1.6 } do
-			creeazaPart("Suport", Vector3.new(0.2, 0.8, 0.4), baza * CFrame.new(x, sus + 0.4, -fata - 0.6), NEGRU, model)
-		end
-	end
-	if forma.Dunga then
-		local dunga = creeazaPart("Dunga", Vector3.new(marime.X + 0.1, 0.25, marime.Z + 0.1), baza * CFrame.new(0, centruY, 0), forma.Dunga, model)
-		dunga.Material = Enum.Material.Neon
-	end
-
-	model.PrimaryPart = caroserie
-
-	local billboard = creeazaBillboard(caroserie, forma.Cabina.Y + 3)
+	local billboard = creeazaBillboard(caroserie, caroserie.Size.Y / 2 + 2)
 	local eticheta: Eticheta = {
 		Nume = creeazaText(billboard, 1, 3, Color3.new(1, 1, 1)),
 		Raritate = creeazaText(billboard, 2, 3, raritate.Culoare),

@@ -1,6 +1,6 @@
 -- ConfigMasini (ModuleScript) – pus în ReplicatedStorage
--- Toate datele despre mașini, piese și economie. Ca să adaugi o mașină nouă,
--- modifici doar acest fișier. Nu pune aici nimic secret: clientul îl poate citi.
+-- Toate datele despre mașini, piese și economie. Ca să adaugi o mașină nouă, o pui aici și îi pui
+-- modelul 3D în ServerStorage → UnelteMasini → ModeleMasini. Nu pune aici nimic secret: clientul îl poate citi.
 
 -- Îngheață tabelul și toate sub-tabelele, ca o scriere greșită să dea eroare imediat.
 local function ingheata<T>(tabel: T): T
@@ -88,14 +88,6 @@ local ConfigMasini = {
 				{ Id = "Roti", CostPeProcent = 0.6, ScaderePret = 33 },
 				{ Id = "Baterie", CostPeProcent = 0.55, ScaderePret = 33 },
 			},
-			Culoare = Color3.fromRGB(150, 90, 60),
-			Material = Enum.Material.CorrodedMetal,
-			Forma = {
-				Caroserie = Vector3.new(5, 1.5, 10),
-				Cabina = Vector3.new(4.4, 1.6, 5),
-				CabinaZ = 1,
-				Roata = 2,
-			},
 		},
 		Dubita = {
 			NumeAfisat = "Dubiță",
@@ -107,14 +99,6 @@ local ConfigMasini = {
 				{ Id = "Motor", CostPeProcent = 1.25, ScaderePret = 33 },
 				{ Id = "Roti", CostPeProcent = 2.5, ScaderePret = 0 },
 				{ Id = "Baterie", CostPeProcent = 1.1, ScaderePret = 33 },
-			},
-			Culoare = Color3.fromRGB(225, 225, 215),
-			Material = Enum.Material.SmoothPlastic,
-			Forma = {
-				Caroserie = Vector3.new(5.4, 1.8, 11),
-				Cabina = Vector3.new(5.2, 3.2, 7.6),
-				CabinaZ = 1.6,
-				Roata = 2.2,
 			},
 		},
 		Coupe = {
@@ -128,15 +112,6 @@ local ConfigMasini = {
 				{ Id = "Roti", CostPeProcent = 3.5, ScaderePret = 33 },
 				{ Id = "Baterie", CostPeProcent = 2.9, ScaderePret = 33 },
 			},
-			Culoare = Color3.fromRGB(45, 95, 190),
-			Material = Enum.Material.SmoothPlastic,
-			Forma = {
-				Caroserie = Vector3.new(5.2, 1.2, 10.5),
-				Cabina = Vector3.new(4.2, 1.2, 3.8),
-				CabinaZ = 1.4,
-				Roata = 2.2,
-				Eleron = true,
-			},
 		},
 		Electrica = {
 			NumeAfisat = "Electrica",
@@ -149,15 +124,6 @@ local ConfigMasini = {
 				{ Id = "Roti", CostPeProcent = 7.5, ScaderePret = 33 },
 				{ Id = "Baterie", CostPeProcent = 12.5, ScaderePret = 4 },
 			},
-			Culoare = Color3.fromRGB(130, 60, 190),
-			Material = Enum.Material.Glass,
-			Forma = {
-				Caroserie = Vector3.new(5.2, 1.4, 10),
-				Cabina = Vector3.new(4.6, 1.3, 6.4),
-				CabinaZ = 0.4,
-				Roata = 2.2,
-				Dunga = Color3.fromRGB(90, 240, 255),
-			},
 		},
 		Clasica = {
 			NumeAfisat = "Clasica de Aur",
@@ -169,16 +135,6 @@ local ConfigMasini = {
 				{ Id = "Motor", CostPeProcent = 31, ScaderePret = 4 },
 				{ Id = "Roti", CostPeProcent = 21, ScaderePret = 33 },
 				{ Id = "Baterie", CostPeProcent = 19, ScaderePret = 33 },
-			},
-			Culoare = Color3.fromRGB(235, 180, 40),
-			Material = Enum.Material.Metal,
-			Forma = {
-				Caroserie = Vector3.new(5, 1.4, 12),
-				Cabina = Vector3.new(4.2, 1.8, 4),
-				CabinaZ = 2.4,
-				Roata = 2.6,
-				Eleron = true,
-				Dunga = Color3.fromRGB(120, 20, 30),
 			},
 		},
 	},

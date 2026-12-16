@@ -27,6 +27,19 @@ local GRAMEZI = { { 1, 1 }, { 9, 1 }, { 1, 9 }, { 9, 9 }, { 1, 5 }, { 9, 6 }, { 
 
 local VECINI = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 
+-- Locurile unde mașinile mari (mărite la Conducere, pasul 1) atingeau zidurile:
+-- [număr loc] = { cât se mută înainte/înapoi (studs, -Z = înainte), cu câte grade se rotește }.
+local CORECTII_LOCURI = {
+	[1] = { -0.6, -3 },
+	[2] = { -0.6, 2 },
+	[4] = { -0.4, 2 },
+	[6] = { -0.3, 4 },
+	[7] = { -0.1, 5 },
+	[8] = { -0.1, -3 },
+	[11] = { -2, 1 },
+	[12] = { -0.5, -2 },
+}
+
 local function centru(c: number, r: number): (number, number)
 	return (c - (N + 1) / 2) * CELULA, ((N + 1) / 2 - r) * CELULA
 end
@@ -346,7 +359,14 @@ function Harta2.Construieste(): number
 		local dx, dz = c2 - c, rand - r2 -- spre prima ieșire
 		local grade = math.deg(math.atan2(-dx, -dz)) + r:NextNumber(-7, 7)
 		local lateral = if table.find(nise, i) then 0 else 1.2
-		h:Loc(x + math.abs(dz) * lateral, z + math.abs(dx) * lateral, grade)
+		x, z = x + math.abs(dz) * lateral, z + math.abs(dx) * lateral
+		local corectie = CORECTII_LOCURI[h.NrLocuri + 1]
+		if corectie then
+			local a = math.rad(grade)
+			x, z = x + corectie[1] * math.sin(a), z + corectie[1] * math.cos(a)
+			grade += corectie[2]
+		end
+		h:Loc(x, z, grade)
 	end
 
 	for _, g in GRAMEZI do

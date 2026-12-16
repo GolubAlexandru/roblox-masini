@@ -22,13 +22,14 @@ local POLITE = { { -76, 24, -48, 46 }, { 46, 24, 74, 46 } }
 -- x, z, direcție (grade). Botul mașinii e spre -Z la 0 grade (spre deal).
 local LOCURI = {
 	-- Nivelul 1 (jos, lângă poartă)
-	{ -72, 70, 0 }, { -60, 70, 0 }, { 46, 76, 0 }, { 58, 76, 0 }, { 70, 76, 0 },
+	{ -72, 68, 0 }, { -60, 70, 0 }, { 46, 76, 0 }, { 58, 76, 0 }, { 70, 76, 0 },
+	-- (primul loc e cu 2 studs mai în față, ca mașinile mari să nu atingă grămada din spate)
 	-- Pe platformele din pantă
 	{ -67, 34, 0 }, { -57, 34, 0 }, { 55, 34, 0 }, { 65, 34, 0 },
 	-- Nivelul 2 (mijloc)
 	{ 30, -8, 0 }, { 42, -8, 0 }, { -50, -4, 90 },
 	-- Nivelul 3 (sus)
-	{ -20, -78, 0 }, { -8, -78, 0 },
+	{ -18.5, -78, 0 }, { -8, -78, 0 }, -- primul, puțin spre dreapta: în stânga e stiva de epave
 }
 
 -- x, z, mărime
