@@ -386,7 +386,7 @@ local function portal(nume: string, x: number, text: string, sosire: boolean)
 	for _, z in { -laturi, laturi } do
 		part(g, "Stalp", Vector3.new(0.9, 20.4, 0.9), CFrame.new(x, SOL + 9.8, z), FIER, M.CorrodedMetal)
 	end
-	part(g, "Grinda", Vector3.new(1, 1, 2 * laturi + 0.9), CFrame.new(x, SOL + 19.5, 0), FIER, M.CorrodedMetal)
+	part(g, "Grinda", Vector3.new(1, 1.04, 2 * laturi + 1), CFrame.new(x, SOL + 19.5, 0), FIER, M.CorrodedMetal)
 	local fata = CFrame.lookAt(Vector3.new(x - 0.3, SOL + 16, 0), Vector3.new(x - 10, SOL + 16, 0))
 	local panou = part(g, "Panou", Vector3.new(26, 5, 0.4), fata, if sosire then Color3.fromRGB(196, 190, 176) else PANOU, M.CorrodedMetal)
 	if sosire then
@@ -424,7 +424,7 @@ local function tribuna(cf: CFrame, L: number)
 		local z = (i - 1) * ADANC
 		part(g, "Treapta", Vector3.new(L, 0.2, 1.2), cf * CFrame.new(0, y, z + 0.6), RUGINA:Lerp(FIER, rng:NextNumber(0, 0.6)), M.CorrodedMetal)
 		part(g, "Banca", Vector3.new(L, 0.25, 1.1), cf * CFrame.new(0, y + TREAPTA, z + 1.8), TABLA:Lerp(RUGINA, rng:NextNumber(0, 0.35)), M.CorrodedMetal)
-		part(g, "Contratreapta", Vector3.new(L, TREAPTA, 0.15), cf * CFrame.new(0, y + TREAPTA / 2, z + 1.25), FIER, M.CorrodedMetal, true)
+		part(g, "Contratreapta", Vector3.new(L - 0.04, TREAPTA, 0.15), cf * CFrame.new(0, y + TREAPTA / 2, z + 1.25), FIER, M.CorrodedMetal, true)
 	end
 	local inalt = 0.9 + RANDURI * TREAPTA
 	local spate = RANDURI * ADANC
@@ -432,7 +432,7 @@ local function tribuna(cf: CFrame, L: number)
 	for k = 0, n do
 		local x = -L / 2 + 0.3 + k * (L - 0.6) / n
 		part(g, "StalpSpate", Vector3.new(0.35, inalt + 3.6, 0.35), cf * CFrame.new(x, (inalt + 3.6) / 2 - 0.4, spate), FIER, M.CorrodedMetal)
-		part(g, "StalpFata", Vector3.new(0.35, 1.4, 0.35), cf * CFrame.new(x, 0.3, 0.3), FIER, M.CorrodedMetal)
+		part(g, "StalpFata", Vector3.new(0.35, 1.38, 0.35), cf * CFrame.new(x, 0.29, 0.3), FIER, M.CorrodedMetal)
 		local a, b = Vector3.new(x, 0.5, 0.3), Vector3.new(x, inalt - 0.3, spate)
 		part(g, "Grinda", Vector3.new(0.3, 0.5, (b - a).Magnitude), cf * CFrame.lookAt((a + b) / 2, b), FIER, M.CorrodedMetal, true)
 	end
@@ -590,6 +590,7 @@ function Pista.Construieste(): string
 	decor()
 	imprejurimi()
 	marcaje()
+	require(script.Parent.FaraIarba).SubDrumuri(pista) -- fără iarbă prin pietriș și parcare
 
 	pista.Parent = workspace
 	local nr = 0

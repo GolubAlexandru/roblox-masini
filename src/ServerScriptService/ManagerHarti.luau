@@ -161,6 +161,24 @@ local function actualizeazaIndicatorul()
 	end
 end
 
+-- Bariera „ÎNCHIS” de la capătul drumului (o face UnelteHarti.Oras): se vede doar la locul gol.
+local bariere: { Instance }? = nil
+local folderBariere: Instance? = nil
+local function actualizeazaBarierele()
+	if not bariere then
+		local oras = workspace:FindFirstChild("Oras")
+		local folder = oras and oras:FindFirstChild("BariereJunkyard")
+		if not folder then
+			return
+		end
+		folderBariere = folder
+		bariere = folder:GetChildren()
+	end
+	for _, b in bariere :: { Instance } do
+		b.Parent = if b:GetAttribute("Loc") == pozitieCurenta then nil else folderBariere
+	end
+end
+
 -- Pornește spawn-ul ales în ConfigMasini.LocSpawn și îl oprește pe celălalt.
 local function alegeSpawnul(harta: Model)
 	local oras = workspace:FindFirstChild("Oras")
@@ -193,6 +211,7 @@ function ManagerHarti.Activeaza(harta: Model): Model?
 	numeCurent = harta.Name
 	pozitieCurenta = pozitieCurenta % #POZITII + 1
 	actualizeazaIndicatorul()
+	actualizeazaBarierele()
 	workspace:SetAttribute("JunkyardDeschis", pozitieCurenta) -- 1 = locul din vest, 2 = cel din est
 	return veche
 end

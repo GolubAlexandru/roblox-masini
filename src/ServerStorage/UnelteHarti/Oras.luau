@@ -268,6 +268,67 @@ local function capat(linie: number, alta: number): number
 	return latime(alta) / 2
 end
 
+-- Liniile nu trec peste zebre: fiecare linie se oprește cu 0.5 înainte de trecerea de pietoni.
+-- O dungă de zebră contează dacă e la mai puțin de 2.1 de linie (golurile dintre dungi au 2).
+local function taieLiniile()
+	local marcaje = grup("Marcaje")
+	local zebre = {}
+	for _, z in marcaje:GetChildren() do
+		if z.Name == "Zebra" then
+			table.insert(zebre, z)
+		end
+	end
+	for _, l in marcaje:GetChildren() do
+		if l.Name == "Linie" and l:IsA("BasePart") then
+			local peX = l.Size.X >= l.Size.Z
+			local ax = if peX then Vector3.xAxis else Vector3.zAxis
+			local px = if peX then Vector3.zAxis else Vector3.xAxis
+			local lung = if peX then l.Size.X else l.Size.Z
+			local lat = if peX then l.Size.Z else l.Size.X
+			local c, p = l.Position:Dot(ax), l.Position:Dot(px)
+			local bucati = { { c - lung / 2, c + lung / 2 } }
+			for _, z in zebre do
+				local zl = if peX then z.Size.X else z.Size.Z
+				local zt = if peX then z.Size.Z else z.Size.X
+				local zc, zp = z.Position:Dot(ax), z.Position:Dot(px)
+				if math.abs(zp - p) - (zt + lat) / 2 < 2.1 then
+					local t1, t2 = zc - zl / 2 - 0.5, zc + zl / 2 + 0.5
+					local noi = {}
+					for _, b in bucati do
+						if b[2] <= t1 or b[1] >= t2 then
+							table.insert(noi, b)
+						else
+							if b[1] < t1 then
+								table.insert(noi, { b[1], t1 })
+							end
+							if b[2] > t2 then
+								table.insert(noi, { t2, b[2] })
+							end
+						end
+					end
+					bucati = noi
+				end
+			end
+			if #bucati ~= 1 or bucati[1][1] ~= c - lung / 2 or bucati[1][2] ~= c + lung / 2 then
+				local prima = true
+				for _, b in bucati do
+					if b[2] - b[1] >= 2 then -- fără cioturi lângă zebră
+						local bucata = if prima then l else l:Clone()
+						local m = (b[1] + b[2]) / 2
+						bucata.Size = if peX then Vector3.new(b[2] - b[1], l.Size.Y, l.Size.Z) else Vector3.new(l.Size.X, l.Size.Y, b[2] - b[1])
+						bucata.Position = ax * m + px * p + Vector3.yAxis * l.Position.Y
+						bucata.Parent = marcaje
+						prima = false
+					end
+				end
+				if prima then
+					l:Destroy()
+				end
+			end
+		end
+	end
+end
+
 local function strazi()
 	-- Străzile nord–sud.
 	for _, x in LINII_X do
@@ -326,6 +387,7 @@ local function strazi()
 		zebra(true, 0, s * SENS, s, BULEVARD)
 		zebra(false, 0, s * SENS, s, BULEVARD)
 	end
+	taieLiniile()
 end
 
 -- ===== Trotuare și clădiri =====
@@ -463,7 +525,7 @@ local function decorFront(f: Front)
 		elseif alt < 0.4 then
 			piesa(grup("Decor"), "Hidrant", cf * CFrame.new(-2.5, 0, 0))
 		elseif alt < 0.5 then
-			piesa(grup("Decor"), "Banca", cf * CFrame.new(4, 0, -2.4) * CFrame.Angles(0, math.pi, 0))
+			piesa(grup("Decor"), "Banca", cf * CFrame.new(4, 0, 1.8) * CFrame.Angles(0, math.pi, 0)) -- pe trotuar, nu pe stradă
 		end
 		t += rng:NextNumber(44, 60)
 	end
@@ -507,6 +569,41 @@ local function indicator(p: Vector3, spre: Vector3, text: string)
 	l.Parent = gui
 	gui.Parent = panou
 	model.Parent = grup("Decor")
+end
+
+-- Bariera „ÎNCHIS” de la capătul drumului spre fiecare loc de junkyard. ManagerHarti o ascunde
+-- pe cea din locul în care e junkyard-ul deschis (atributul Loc: 1 = vest, 2 = est).
+local function bariereJunkyard()
+	local folder = grup("BariereJunkyard")
+	for loc, s in { -1, 1 } do
+		local x = s * 264
+		local baza = CFrame.lookAt(Vector3.new(x, DRUM, -241), Vector3.new(x, DRUM, 0)) -- fața spre oraș
+		local model = Instance.new("Model")
+		model.Name = "Bariera" .. loc
+		model:SetAttribute("Loc", loc)
+		for _, bx in { -9, -3, 3, 9 } do
+			piesa(model, "Bariera", baza * CFrame.new(bx, 0, 0))
+		end
+		for _, px in { -5, 5 } do
+			part(model, "Stalp", Vector3.new(0.4, 7.6, 0.4), baza * CFrame.new(px, 3.8, 1.8), Color3.fromRGB(96, 92, 88), M.CorrodedMetal)
+		end
+		local panou = part(model, "Panou", Vector3.new(12, 3.2, 0.3), baza * CFrame.new(0, 6.4, 1.5), Color3.fromRGB(150, 36, 30), M.CorrodedMetal)
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.LightInfluence = 0.6
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.fromScale(1, 1)
+		l.BackgroundTransparency = 1
+		l.Font = Enum.Font.Bangers
+		l.TextScaled = true
+		l.TextColor3 = Color3.fromRGB(246, 236, 220)
+		l.Text = "ÎNCHIS"
+		l.Parent = gui
+		gui.Parent = panou
+		model.Parent = folder
+	end
 end
 
 -- Pavajul pieței: aceeași textură ca trotuarul (TrotuarVechi), cu dale de 2,5 ori mai mici.
@@ -705,6 +802,7 @@ function Oras.Construieste(): string
 	piesa(grup("Cladiri"), "Benzinarie", CFrame.lookAt(Vector3.new(160, SOL + CURTE - 0.25, 38), Vector3.new(160, SOL + CURTE - 0.25, 0)), 1.25)
 
 	strazi()
+	bariereJunkyard()
 	task.wait()
 	piata()
 
@@ -728,6 +826,7 @@ function Oras.Construieste(): string
 	copaci(blocuri)
 	periferie(10, 45)
 	Garaj.Fatada(oras)
+	require(script.Parent.FaraIarba).SubDrumuri(oras) -- fără iarbă prin străzi și trotuare
 
 	oras.Parent = workspace
 	local nr = 0

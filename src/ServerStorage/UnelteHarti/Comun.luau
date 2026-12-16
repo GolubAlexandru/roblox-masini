@@ -861,6 +861,7 @@ end
 -- ca TerrainRegion, apoi șters din Workspace. Întoarce câte piese are harta.
 function Comun:Gata(): number
 	self:AseazaStivele()
+	require(script.Parent.FaraIarba).SubDrumuri(self.Model) -- fără iarbă prin drumul porții
 	local ManagerHarti = require(game:GetService("ServerScriptService").ManagerHarti)
 	ManagerHarti.CopiazaTerenul(self.Model, Vector3.zero)
 	if self.TerenLume then
